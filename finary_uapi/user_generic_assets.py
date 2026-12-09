@@ -1,6 +1,6 @@
 import json
 import logging
-from curl_cffi import requests
+from ._types import Session
 
 from .utils import get_and_print
 from .constants import API_ROOT
@@ -8,12 +8,12 @@ from .constants import API_ROOT
 GENERIC_ASSET_ROOT = f"{API_ROOT}/users/me/generic_assets"
 
 
-def get_user_generic_assets(session: requests.Session):
+def get_user_generic_assets(session: Session):
     return get_and_print(session, GENERIC_ASSET_ROOT)
 
 
 def add_user_generic_asset(
-    session: requests.Session, name, category, quantity, buying_price, current_price
+    session: Session, name, category, quantity, buying_price, current_price
 ):
     """
     category must be a string as returned by generic_assets_categories
@@ -36,7 +36,7 @@ def add_user_generic_asset(
 
 
 def update_user_generic_asset(
-    session: requests.Session,
+    session: Session,
     asset_id,
     name,
     category,
@@ -62,7 +62,7 @@ def update_user_generic_asset(
     return x.json()
 
 
-def delete_user_generic_asset(session: requests.Session, asset_id):
+def delete_user_generic_asset(session: Session, asset_id):
     """
     `asset_id` is the id of the asset for this user, as provided by GET
     """

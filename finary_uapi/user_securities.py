@@ -1,6 +1,7 @@
 import json
 import logging
-from curl_cffi import requests
+from decimal import Decimal, InvalidOperation
+from ._types import Session
 from .constants import API_ROOT
 from .securities import get_securities, guess_security
 from .user_holdings_accounts import (
@@ -9,7 +10,7 @@ from .user_holdings_accounts import (
 )
 
 
-def get_user_securities(session: requests.Session):
+def get_user_securities(session: Session):
     url = f"{API_ROOT}/users/me/securities"
     x = session.get(url)
     logging.debug(json.dumps(x.json(), indent=4))
@@ -17,7 +18,7 @@ def get_user_securities(session: requests.Session):
 
 
 def add_user_security(
-    session: requests.Session,
+    session: Session,
     holdings_account_id,
     correlation_id,
     quantity,
@@ -40,7 +41,7 @@ def add_user_security(
 
 
 def update_user_security(
-    session: requests.Session, security, quantity, buying_price, account_id
+    session: Session, security, quantity, buying_price, account_id
 ):
     url = f"{API_ROOT}/users/me/securities/{security['id']}"
     data = {}
@@ -59,7 +60,7 @@ def update_user_security(
     return x.json()
 
 
-def delete_user_security(session: requests.Session, security_id):
+def delete_user_security(session: Session, security_id):
     """
     `security_id` is the id of the asset for this user, as provided by GET
     """
@@ -73,7 +74,7 @@ def delete_user_security(session: requests.Session, security_id):
 
 
 def add_user_security_by_symbol(
-    session: requests.Session, symbol, holdings_account_id, quantity, buying_price
+    session: Session, symbol, holdings_account_id, quantity, buying_price
 ):
     securities = get_securities(session, symbol)
     if securities["result"]:
@@ -91,7 +92,7 @@ def add_user_security_by_symbol(
 
 
 def add_user_security_by_symbol_to_account(
-    session: requests.Session, symbol, account_name, quantity, buying_price
+    session: Session, symbol, account_name, quantity, buying_price
 ):
     """ """
     holdings_account_id = ""
@@ -106,7 +107,7 @@ def add_user_security_by_symbol_to_account(
 
 
 def add_user_security_to_account(
-    session: requests.Session, security, account_name, quantity, buying_price
+    session: Session, security, account_name, quantity, buying_price
 ):
     """
     security is a json object as returned by get
@@ -126,8 +127,17 @@ def add_user_security_to_account(
         return {}
 
 
+def _same_amount(imported: object, existing: object) -> bool:
+    if imported == existing:
+        return True
+    try:
+        return Decimal(str(imported)) == Decimal(str(existing))
+    except InvalidOperation:
+        return False
+
+
 def add_imported_securities_to_account(
-    session: requests.Session,
+    session: Session,
     account_name_id: str,
     to_be_imported,
     edit=False,
@@ -137,27 +147,19 @@ def add_imported_securities_to_account(
     """
     `account_name_id` is a name or an id
     `to_be_imported` in array of dict as defined in the import folder for stocks
-    The function will try to find the account and create if not found.
+    The function will try to find the account and create it if missing.
     Then add the securities, and so add to them if they exist
     If `edit` is True, it will edit the security instead of adding to it,
     it will create the security line if not found. It doesn't delete securities!
-        * If `dry_run` is True, it will do nothing but log what it would do
+    If `dry_run` is True, it only reads data and logs the planned changes.
     """
     account = get_holdings_account_per_name_or_id(session, account_name_id)
     if not account:
-        account = add_holdings_account(session, account_name_id, "stocks")
-        account = account["result"]
-
-    if edit:
-        for account_security in account["securities"]:
-            found = False
-            for line in to_be_imported:
-                if account_security["security"]["isin"] == line["isin_code"]:
-                    found = True
-                    break
-            if not found:
-                if dry_run:
-                    logging.info(f'-- Delete {account_security["security"]["name"]}')
+        if dry_run:
+            logging.info("Create stocks account %s", account_name_id)
+            account = {"securities": []}
+        else:
+            account = add_holdings_account(session, account_name_id, "stocks")["result"]
 
     for line in to_be_imported:
         # search by ISIN in the account
@@ -177,9 +179,11 @@ def add_imported_securities_to_account(
                         security["correlation_id"]
                         == account_security["security"]["correlation_id"]
                     ):
-                        if (
-                            line["quantity"] != account_security["quantity"]
-                            or line["price"] != account_security["display_buying_price"]
+                        if not (
+                            _same_amount(line["quantity"], account_security["quantity"])
+                            and _same_amount(
+                                line["price"], account_security["display_buying_price"]
+                            )
                         ):
                             if dry_run:
                                 logging.info(

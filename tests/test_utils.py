@@ -1,147 +1,117 @@
+from unittest.mock import Mock
+
 import pytest
-from curl_cffi import requests
+
 from finary_uapi.bank_account_types import get_bank_account_type_per_name
 from finary_uapi.currencies import get_cryptocurrency_by_code, get_fiatcurrency_by_code
-from finary_uapi.signin import signin
-from finary_uapi.auth import prepare_session
-from finary_uapi.user_holdings_accounts import get_holdings_account_per_name_or_id
-from finary_uapi.user_cryptos import get_user_crypto_by_code
 from finary_uapi.securities import guess_security
+from finary_uapi.user_cryptos import get_user_crypto_by_code
+from finary_uapi.user_holdings_accounts import get_holdings_account_per_name_or_id
+from finary_uapi.user_me import get_family_org_id
 
 
-def test_signin() -> None:
-    """test signin"""
-    result = signin()
-    assert result["response"]
-    assert result["response"]["status"] == "complete"
+@pytest.mark.parametrize("name", ["Compte courant", "missing"])
+def test_match_bank_account_type(name, session, http: Mock, response) -> None:
+    account = {"name": "checking", "display_name": "Compte courant"}
+    http.side_effect = [response({"result": [account]})]
 
-
-@pytest.fixture
-def session() -> requests.Session:
-    return prepare_session()
-
-
-@pytest.mark.parametrize(
-    "type, name, display_name",
-    [
-        ("invest", "lifeinsurance", "Assurance vie"),
-        ("cash", "checking", "Compte courant"),
-    ],
-)
-def test_get_bank_account_type_per_name(
-    session: requests.Session, type: str, name: str, display_name: str
-) -> None:
-    account = get_bank_account_type_per_name(session, type, display_name)
-    assert account["name"] == name
-    assert account["display_name"] == display_name
-
-
-def test_get_bank_account_type_per_name_error(session: requests.Session) -> None:
-    account = get_bank_account_type_per_name(session, "cash", "foo")
-    assert not account
-
-
-@pytest.mark.parametrize(
-    "code, name",
-    [
-        ("BTC", "Bitcoin"),
-        ("SushiToken", "SushiToken"),
-    ],
-)
-def test_get_cryptocurrency_by_code(
-    session: requests.Session, code: str, name: str
-) -> None:
-    crypto = get_cryptocurrency_by_code(session, code)
-    assert crypto
-    assert crypto["name"] == name
-
-
-def test_get_cryptocurrency_by_code_error(session: requests.Session) -> None:
-    crypto = get_cryptocurrency_by_code(session, "foobar")
-    assert not crypto
-
-
-@pytest.mark.parametrize(
-    "code, name",
-    [
-        ("USD", "United States Dollar"),
-        ("EUR", "Euro"),
-        ("SGD", "Singapore Dollar"),
-        ("CHF", "Swiss Franc"),
-        ("GBP", "British Pound Sterling"),
-        ("CAD", "Canadian Dollar"),
-    ],
-)
-def test_get_fiatcurrency_by_code(
-    session: requests.Session, code: str, name: str
-) -> None:
-    fiat = get_fiatcurrency_by_code(session, code)
-    assert fiat
-    assert fiat["name"] == name
-
-
-def test_get_fiatcurrency_by_code_error(session: requests.Session) -> None:
-    fiat = get_fiatcurrency_by_code(session, "foobar")
-    assert not fiat
-
-
-@pytest.mark.parametrize(
-    "name_id",
-    [
-        ("Assurance CM"),
-        ("90e407ad-fb28-48e1-a0c9-742fd9e4913d"),
-    ],
-)
-def test_get_holdings_account_per_name_or_id(
-    session: requests.Session, name_id: str
-) -> None:
-    account = get_holdings_account_per_name_or_id(session, name_id)
-    assert account["name"] == name_id or account["id"] == name_id
-
-
-def test_get_user_crypto_by_code(session: requests.Session) -> None:
-    crypto = get_user_crypto_by_code(
-        session, "BTC", "4492f61e-2f89-4ace-bc55-f9358cbcbd82"
+    assert get_bank_account_type_per_name(session, "cash", name) == (
+        {} if name == "missing" else account
     )
-    assert crypto["quantity"] == 1
-
-
-def test_get_user_crypto_by_code_error(session: requests.Session) -> None:
-    crypto = get_user_crypto_by_code(
-        session, "foo", "4492f61e-2f89-4ace-bc55-f9358cbcbd82"
-    )
-    assert crypto == {}
 
 
 @pytest.mark.parametrize(
-    "isin_code, description, currency, check",
+    "lookup,code,result",
     [
-        ("FR0000120271", "TotalEnergies", "EUR", "TTE"),
-        ("NONEXISTENT", "NONEXISTENT", "EUR", "error"),
-        ("0P00000H2W", "Regard", "EUR", "0P00000H2W"),
-        ("0P00000H2W", "", "EUR", "0P00000H2W"),
-        ("0P00000H2W", "ZZZZZ", "EUR", "error"),
-        ("TTE", "TotalEnergies", "EUR", "TTE"),
-        ("FR0000120271", "", "EUR", "TTE"),
-        ("FR0000120271", "ZZZZZ", "EUR", "error"),
-        ("wayfair", "", "GBP", "error"),
+        (get_cryptocurrency_by_code, "BTC", {"code": "BTC", "name": "Bitcoin"}),
+        (
+            get_cryptocurrency_by_code,
+            "SushiToken",
+            {"code": "SUSHI", "name": "SushiToken"},
+        ),
+        (get_fiatcurrency_by_code, "EUR", {"code": "EUR", "name": "Euro"}),
+        (get_fiatcurrency_by_code, "missing", {}),
+    ],
+)
+def test_match_currency(lookup, code, result, session, http: Mock, response) -> None:
+    http.side_effect = [
+        response(
+            {"result": [{"code": "USD", "name": "Dollar"}, result] if result else []}
+        )
+    ]
+
+    assert lookup(session, code) == result
+
+
+@pytest.mark.parametrize("identifier", ["Demo account", "account-1", "missing"])
+def test_match_account(identifier, session, http: Mock, response) -> None:
+    account = {"name": "Demo account", "id": "account-1"}
+    http.side_effect = [response({"result": [account]})]
+
+    assert get_holdings_account_per_name_or_id(session, identifier) == (
+        {} if identifier == "missing" else account
+    )
+
+
+@pytest.mark.parametrize("code", ["BTC", "ETH"])
+def test_match_user_crypto_in_requested_account(
+    code, session, http: Mock, response
+) -> None:
+    wrong_account = {"crypto": {"code": "BTC"}, "account": {"id": "other"}}
+    holding = {"quantity": 1, "crypto": {"code": "BTC"}, "account": {"id": "account-1"}}
+    http.side_effect = [response({"result": [wrong_account, holding]})]
+
+    assert get_user_crypto_by_code(session, code, "account-1") == (
+        holding if code == "BTC" else {}
+    )
+
+
+@pytest.mark.parametrize(
+    "query,description,currency,count,expected",
+    [
+        ("missing", "", "EUR", 0, None),
+        ("FR0000120271", "TotalEnergies", "EUR", 1, "TTE"),
+        ("FR0000120271", "", "EUR", 1, "TTE"),
+        ("FR0000120271", "ZZZZZ", "EUR", 1, None),
+        ("TTE", "", "EUR", 2, "TTE"),
+        ("FR0000120271", "TotalEnergies", "USD", 2, "TTE-US"),
+        ("FR0000120271", "", "USD", 2, "TTE-US"),
+        ("FR0000120271", "ZZZZZ", "USD", 2, None),
+        ("FR0000120271", "", "GBP", 2, None),
     ],
 )
 def test_guess_security(
-    session: requests.Session,
-    isin_code: str,
-    description: str,
-    currency: str,
-    check: str,
+    query, description, currency, count, expected, session, http: Mock, response
 ) -> None:
-    security = {}
-    security["isin_code"] = isin_code
-    security["description"] = description
-    security["currency"] = currency
-    security = guess_security(session, security)
-    if check == "error":
-        assert security == {}
-    else:
-        assert security
-        assert security["symbol"] == check
-        assert security["currency"]["code"] == currency  # type: ignore
+    candidates = [
+        {"symbol": "TTE", "name": "TotalEnergies", "currency": {"code": "EUR"}},
+        {"symbol": "TTE-US", "name": "TotalEnergies", "currency": {"code": "USD"}},
+    ]
+    http.side_effect = [response({"result": candidates[:count]})]
+
+    security = guess_security(
+        session, {"isin_code": query, "description": description, "currency": currency}
+    )
+    assert security.get("symbol") == expected
+
+
+@pytest.mark.parametrize(
+    "organizations,expected",
+    [
+        (
+            [
+                {"id": 1, "organization_type": "personal"},
+                {"id": 2, "organization_type": "family"},
+            ],
+            "2",
+        ),
+        ([{"id": 1, "organization_type": "personal"}], None),
+        ([], None),
+    ],
+)
+def test_family_organization(
+    organizations, expected, session, http: Mock, response
+) -> None:
+    http.side_effect = [response({"result": organizations})]
+
+    assert get_family_org_id(session) == expected

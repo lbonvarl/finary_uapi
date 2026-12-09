@@ -1,3 +1,4 @@
+import csv
 import logging
 import sys
 from typing import Dict
@@ -8,6 +9,8 @@ CryptoLines = Dict[str, Dict[str, float]]
 def add_quantity(
     results: CryptoLines, currency: str, amount: float, price: float
 ) -> None:
+    if not amount:
+        return
     if currency not in results:
         results[currency] = {"quantity": amount, "price": price / amount}
     else:
@@ -21,17 +24,14 @@ def add_quantity(
 
 
 def import_cc_csv(filename: str, diff_stacked: bool = False):
-    file = open(filename, "r")
-    list = file.readlines()
-    file.close()
-
-    list.pop(0)
-    list.reverse()
+    with open(filename, encoding="utf-8-sig", newline="") as source:
+        reader = csv.reader(source)
+        next(reader, None)
+        transactions = [row for row in reader if row]
     op_type = set()
     results: CryptoLines = {}
     cro_compound = 0.0
-    for line in list:
-        fields = line.split(",")
+    for fields in reversed(transactions):
         currency = fields[2]
         amount = float(fields[3])
         price = 0.0
@@ -68,10 +68,12 @@ def import_cc_csv(filename: str, diff_stacked: bool = False):
         elif type in ["crypto_exchange", "trading.limit_order.crypto_wallet.exchange"]:
             exchange_currency = fields[4]
             exchange_amount = float(fields[5])
-            exchange_price = (
-                results[currency]["price"] * -1 * amount
-            ) / exchange_amount
-            add_quantity(results, exchange_currency, exchange_amount, exchange_price)
+            if not exchange_amount:
+                raise ValueError(
+                    "A crypto exchange must have a nonzero received amount"
+                )
+            price = amount * results[currency]["price"]
+            add_quantity(results, exchange_currency, exchange_amount, -price)
         elif type in ["trading.limit_order.crypto_wallet.fund_lock"]:
             continue
 
@@ -99,11 +101,11 @@ def import_cc_csv(filename: str, diff_stacked: bool = False):
         logging.debug(f'    "{k}": "{results[k]}"')
         total += results[k]["quantity"] * results[k]["price"]
     logging.info(f"Total invested : {total}")
-    print(sorted(op_type))
+    logging.debug("Transaction types: %s", sorted(op_type))
     return results
 
 
-def main() -> int:  # pragma: nocover
+def main() -> int:
     """Main entry point."""
     logging.basicConfig(level=logging.INFO)
     args = sys.argv[1:]
@@ -114,5 +116,5 @@ def main() -> int:  # pragma: nocover
     return 0
 
 
-if __name__ == "__main__":  # pragma: nocover
+if __name__ == "__main__":
     sys.exit(main())

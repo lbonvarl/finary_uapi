@@ -4,7 +4,7 @@ import json
 import os
 import time
 from typing import Any
-from curl_cffi import requests
+from ._types import Session
 from .constants import (
     APP_ROOT,
     CLERK_ROOT,
@@ -28,13 +28,13 @@ def signin(otp_code: str = "") -> Any:
             "password": password,
         }
     else:  # load from credentials.json
-        cred_file = open(CREDENTIAL_FILE, "r")
-        credentials = json.load(cred_file)
+        with open(CREDENTIAL_FILE, encoding="utf-8") as cred_file:
+            credentials = json.load(cred_file)
 
     credentials["identifier"] = credentials["email"]
     credentials.pop("email")
 
-    session = requests.Session()
+    session = Session()
     cookie_jar_file = http.cookiejar.MozillaCookieJar(COOKIE_FILENAME)
     session.cookies = cookie_jar_file
     headers = {
@@ -55,12 +55,12 @@ def signin(otp_code: str = "") -> Any:
             time.sleep(0.5)  # Human-like delay
             logging.debug("Sending OTP code")
             sia = xjson["response"]["id"]
-            second_factor_ulr = (
+            second_factor_url = (
                 f"{CLERK_ROOT}/v1/client/sign_ins/{sia}/attempt_second_factor"
             )
             data = {"strategy": "totp", "code": otp_code}
             x = session.post(
-                second_factor_ulr, data=data, headers=headers, impersonate="chrome110"
+                second_factor_url, data=data, headers=headers, impersonate="chrome110"
             )
             xjson = x.json()  # replace response
 

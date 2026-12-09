@@ -1,11 +1,11 @@
 import json
 import logging
-from curl_cffi import requests
+from ._types import Session
 from .constants import API_ROOT
 from .currencies import get_cryptocurrency_by_code
 
 
-def get_user_cryptos(session: requests.Session):
+def get_user_cryptos(session: Session):
     url = f"{API_ROOT}/users/me/cryptos"
     x = session.get(url)
     logging.debug(x.status_code)
@@ -13,19 +13,21 @@ def get_user_cryptos(session: requests.Session):
     return x.json()
 
 
-def delete_user_crypto(session: requests.Session, crypto_id):
+def delete_user_crypto(session: Session, crypto_id):
     """
     crypto_id is the numerical id of the crypto for this user, as provided by GET
     """
     url = f"{API_ROOT}/users/me/cryptos/{crypto_id}"
     x = session.delete(url)
     logging.debug(x.status_code)
+    if x.status_code == 204:
+        return {}
     logging.debug(json.dumps(x.json(), indent=4))
     return x.json()
 
 
 def add_user_crypto(
-    session: requests.Session,
+    session: Session,
     correlation_id,
     quantity,
     buying_price,
@@ -51,7 +53,7 @@ def add_user_crypto(
     return x.json()
 
 
-def update_user_crypto(session: requests.Session, crypto, quantity, buying_price):
+def update_user_crypto(session: Session, crypto, quantity, buying_price):
     """
     crypto is a crypto dict as provided by GET
     """
@@ -73,7 +75,7 @@ def update_user_crypto(session: requests.Session, crypto, quantity, buying_price
 
 
 def add_user_crypto_by_code(
-    session: requests.Session, crypto_code, quantity, buying_price, holdings_account_id
+    session: Session, crypto_code, quantity, buying_price, holdings_account_id
 ):
     """
     Search for a crypto by code and add it for a user
@@ -89,9 +91,7 @@ def add_user_crypto_by_code(
         return {}
 
 
-def get_user_crypto_by_code(
-    session: requests.Session, crypto_code, holdings_account_id
-):
+def get_user_crypto_by_code(session: Session, crypto_code, holdings_account_id):
     user_cryptos = get_user_cryptos(session)
     user_crypto = {}
     for crypto in user_cryptos["result"]:
@@ -106,7 +106,7 @@ def get_user_crypto_by_code(
 
 
 def update_user_crypto_by_code(
-    session: requests.Session, crypto_code, quantity, buying_price, holdings_account_id
+    session: Session, crypto_code, quantity, buying_price, holdings_account_id
 ):
     """
     Get user cryptos, find the one corresponding to crypto_code and update it
@@ -121,9 +121,7 @@ def update_user_crypto_by_code(
         )
 
 
-def delete_user_crypto_by_code(
-    session: requests.Session, crypto_code, holdings_account_id
-):
+def delete_user_crypto_by_code(session: Session, crypto_code, holdings_account_id):
     """
     Get user cryptos, find the one corresponding to crypto_code and delete it
     """

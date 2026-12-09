@@ -1,11 +1,11 @@
 import json
 import logging
-from curl_cffi import requests
+from ._types import Session
 from .constants import API_ROOT
 from .precious_metals import get_precious_metals
 
 
-def get_user_precious_metals(session: requests.Session):
+def get_user_precious_metals(session: Session):
     url = f"{API_ROOT}/users/me/precious_metals"
     x = session.get(url)
     logging.debug(json.dumps(x.json(), indent=4))
@@ -13,7 +13,7 @@ def get_user_precious_metals(session: requests.Session):
 
 
 def add_user_precious_metals(
-    session: requests.Session, precious_metal_id, quantity, buying_price
+    session: Session, precious_metal_id, quantity, buying_price
 ):
     url = f"{API_ROOT}/users/me/precious_metals"
     data = {}
@@ -29,9 +29,7 @@ def add_user_precious_metals(
     return x.json()
 
 
-def add_user_precious_metals_by_name(
-    session: requests.Session, name, quantity, buying_price
-):
+def add_user_precious_metals_by_name(session: Session, name, quantity, buying_price):
     metals = get_precious_metals(session, name)
     if metals and metals["result"]:
         precious_metal_id = metals["result"][0]["id"]
@@ -41,7 +39,7 @@ def add_user_precious_metals_by_name(
     return {}
 
 
-def delete_user_precious_metals(session: requests.Session, user_precious_metal_id):
+def delete_user_precious_metals(session: Session, user_precious_metal_id):
     """
     user_precious_metal_id is the id of the line for the given user,
     """

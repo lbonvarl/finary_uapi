@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import Dict, Union
-from curl_cffi import requests
+from ._types import Session
 from .constants import API_ROOT
 from .user_holdings_accounts import (
     get_holdings_account_per_name_or_id,
@@ -11,14 +11,14 @@ from .user_holdings_accounts import (
 CROWDLENDINGS_URL = f"{API_ROOT}/users/me/crowdlendings"
 
 
-def get_user_crowdlendings(session: requests.Session):
+def get_user_crowdlendings(session: Session):
     x = session.get(CROWDLENDINGS_URL)
     logging.debug(x.status_code)
     logging.debug(json.dumps(x.json(), indent=4))
     return x.json()
 
 
-def update_user_crowdlending(session: requests.Session, crowdlending):
+def update_user_crowdlending(session: Session, crowdlending):
     crowdlending_id = crowdlending["id"]
     url = f"{CROWDLENDINGS_URL}/{crowdlending_id}"
     crowdlending_json = json.dumps(crowdlending)
@@ -31,7 +31,7 @@ def update_user_crowdlending(session: requests.Session, crowdlending):
     return x.json()
 
 
-def delete_user_crowdlending(session: requests.Session, crowdlending_id):
+def delete_user_crowdlending(session: Session, crowdlending_id):
     """
     crowdlending_id is the numerical id of the crowdlending for this user, as provided by GET
     """
@@ -42,7 +42,7 @@ def delete_user_crowdlending(session: requests.Session, crowdlending_id):
 
 
 def add_user_crowdlending(
-    session: requests.Session,
+    session: Session,
     account_id: str,
     annual_yield: float,
     currency_code: str,
@@ -79,7 +79,7 @@ def add_user_crowdlending(
 
 
 def add_user_crowdlending_to_account(
-    session: requests.Session,
+    session: Session,
     account_name: str,
     annual_yield: float,
     currency_code: str,
@@ -127,9 +127,7 @@ def check_if_present(crowdlendings, line):
     return result
 
 
-def add_imported_user_crowdlendings(
-    session: requests.Session, to_be_imported, dry_run, clean
-):
+def add_imported_user_crowdlendings(session: Session, to_be_imported, dry_run, clean):
     crowdlendings = get_user_crowdlendings(session)
 
     for line in to_be_imported:

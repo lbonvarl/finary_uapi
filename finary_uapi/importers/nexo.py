@@ -1,3 +1,4 @@
+import csv
 import logging
 import sys
 from typing import Dict
@@ -8,6 +9,8 @@ CryptoLines = Dict[str, Dict[str, float]]
 def add_quantity(
     results: CryptoLines, currency: str, amount: float, price: float
 ) -> None:
+    if not amount:
+        return
     if currency not in results:
         results[currency] = {"quantity": amount, "price": price / amount}
     else:
@@ -21,16 +24,13 @@ def add_quantity(
 
 
 def import_nexo_csv(filename: str, diff_stacked: bool = False):
-    file = open(filename, "r")
-    list = file.readlines()
-    file.close()
-
-    list.pop(0)
-    list.reverse()
+    with open(filename, encoding="utf-8-sig", newline="") as source:
+        reader = csv.reader(source)
+        next(reader, None)
+        transactions = [row for row in reader if row]
     op_type = set()
     results: CryptoLines = {}
-    for line in list:
-        fields = line.split(",")
+    for fields in reversed(transactions):
         input_currency = fields[2]
         currency = fields[4]
         amount = float(fields[5])
@@ -88,11 +88,11 @@ def import_nexo_csv(filename: str, diff_stacked: bool = False):
             del results[k]
             logging.info("EURX is not supported by Finary and was changed to EURS")
     logging.info(f"Total invested : {total}")
-    print(sorted(op_type))
+    logging.debug("Transaction types: %s", sorted(op_type))
     return results
 
 
-def main() -> int:  # pragma: nocover
+def main() -> int:
     """Main entry point."""
     logging.basicConfig(level=logging.DEBUG)
     args = sys.argv[1:]
@@ -103,5 +103,5 @@ def main() -> int:  # pragma: nocover
     return 0
 
 
-if __name__ == "__main__":  # pragma: nocover
+if __name__ == "__main__":
     sys.exit(main())

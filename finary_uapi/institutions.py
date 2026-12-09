@@ -1,10 +1,10 @@
 import logging
 from .constants import API_ROOT
-from curl_cffi import requests
+from ._types import Session
 import json
 
 
-def get_institutions(session: requests.Session, name: str):
+def get_institutions(session: Session, name: str):
     """
     name
     """

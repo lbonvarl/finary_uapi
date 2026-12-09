@@ -1,141 +1,120 @@
-Finary Unofficial API wrapper
+# Finary unofficial API wrapper
 
-A simple command line tool to interact with your Finary account.
+A Python client and command line tool for viewing and updating a Finary portfolio.
+This fork of [lasconic/finary_uapi](https://github.com/lasconic/finary_uapi) uses
+the unofficial API used by the Finary app and authenticates with a saved session.
+Finary's [public API](https://public-api.finary.com/docs) has its own endpoints
+and uses API keys.
 
-Finary is a real time portfolio & stocks tracker. It supports precious metal, cryptos, stocks and a lot more.
-If you don't already have an account, here is a referral link to sign up: https://finary.com/referral/7a49bf74c6d9cb3fca2a
+## Install
 
-:warning: Use at your own risk. I'm not responsible if you trash your account. :warning:
+The [fork's GitHub releases](https://github.com/lbonvarl/finary_uapi/releases)
+provide wheels and source archives for the package. The test matrix covers
+CPython 3.10 through 3.15.
 
-## Project goals
-
-* Provide a command line tool to do a large part of what you can do on Finary website
-* Automate some requested features not yet implemented by finary like CSV import/export
-
-## Quick start 
-
-1. Install requirements. `pip install finary_uapi`.
-2. Copy paste the `credentials.json.tpl` file to `credentials.json` and file your username and password.
-3. Run `python -m finary_uapi signin`
-4. You are good to go and can explore the API. Run `python -m finary_uapi` for available commands.
-5. Try `python -m finary_uapi me` or `python -m finary_uapi investments`. 
-6. If you get errors about being unauthorized, you need to signin again.
-
-## Usage
-
-Run ``python -m finary_uapi` for an up to date version.
-
-```
-Usage:
-    finary_uapi signin [MFA_CODE]
-    finary_uapi me
-    finary_uapi institution_connections
-    finary_uapi organizations
-    finary_uapi timeseries <period> <type>
-    finary_uapi checking_accounts transactions [--page=<page>] [--perpage=<perpage>] [--account=<account_ids>] [--institution=<institution_ids>] [--query=<query>]
-    finary_uapi fonds_euro
-    finary_uapi startups
-    finary_uapi investments
-    finary_uapi investments dividends
-    finary_uapi investments transactions [--page=<page>] [--perpage=<perpage>] [--account=<account_ids>] [--institution=<institution_ids>] [--query=<query>]
-    finary_uapi crowdlendings
-    finary_uapi crowdlendings distribution
-    finary_uapi crowdlendings add <account_name> <name> <annual_yield> <month_duration> <initial_investment> <current_price> <currency_code> <start_date>
-    finary_uapi crowdlendings delete <crowdlending_id>
-    finary_uapi cryptos
-    finary_uapi cryptos distribution
-    finary_uapi cryptos add <code> <quantity> <price> <account_id>
-    finary_uapi cryptos update <code> <quantity> <price> <account_id>
-    finary_uapi cryptos delete <code> <account_id>
-    finary_uapi precious_metals search QUERY
-    finary_uapi precious_metals
-    finary_uapi precious_metals add <name> <quantity> <price>
-    finary_uapi precious_metals delete <commodity_id>
-    finary_uapi holdings_accounts [crypto | stocks | crowdlending | <account_name>]
-    finary_uapi holdings_accounts add (crypto | stocks | crowdlending) <account_name>
-    finary_uapi holdings_accounts add (checking | saving) <account_name> <bank_name> <account_type> <balance>
-    finary_uapi holdings_accounts delete <account_id>
-    finary_uapi holdings_accounts update <account_id> <account_name> [<account_balance>]
-    finary_uapi generic_asset_categories
-    finary_uapi generic_assets
-    finary_uapi generic_assets add <name> <category> <quantity> <buying_price> <current_price>
-    finary_uapi generic_assets update <asset_id> <name> <category> <quantity> <buying_price> <current_price>
-    finary_uapi generic_assets delete <asset_id>
-    finary_uapi crypto_chains
-    finary_uapi crypto_currency search QUERY
-    finary_uapi fiat_currency search QUERY
-    finary_uapi institutions search QUERY
-    finary_uapi securities search QUERY
-    finary_uapi securities
-    finary_uapi securities add <code> <quantity> <price> <account_id>
-    finary_uapi securities delete <security_id>
-    finary_uapi insights
-    finary_uapi loans
-    finary_uapi credit_accounts transactions [--page=<page>] [--perpage=<perpage>] [--account=<account_ids>] [--institution=<institution_ids>] [--query=<query>]
-    finary_uapi real_estates
-    finary_uapi real_estates add rent <address> <user_estimated_value> <description> <surface> <buying_price> <building_type> <ownership_percentage> <monthly_charges> <monthly_rent> <yearly_taxes> <rental_period> <rental_type> [<currency_code>]
-    finary_uapi real_estates add <category> <address> <user_estimated_value> <description> <surface> <buying_price> <building_type> <ownership_percentage> [<currency_code>]
-    finary_uapi real_estates update rent <asset_id> <user_estimated_value> <description> <buying_price> <ownership_percentage> <monthly_rent>
-    finary_uapi real_estates update <category> <asset_id> <user_estimated_value> <description> <buying_price> <ownership_percentage>
-    finary_uapi real_estates delete <asset_id>
-    finary_uapi scpis search QUERY
-    finary_uapi scpis
-    finary_uapi watches search QUERY
-    finary_uapi import crowdlending_csv FILENAME [-d] [-f]
-    finary_uapi import cryptocom FILENAME [(--new=NAME | --edit=account_id | --add=account_id)]
-    finary_uapi import nexo FILENAME [(--new=NAME | --edit=account_id | --add=account_id)]
-    finary_uapi import crypto_csv FILENAME [(--new=NAME | --edit=account_id | --add=account_id)]
-    finary_uapi import stocks_csv FILENAME [(--new=NAME | --edit=account_id | --add=account_id)] [-d]
-    finary_uapi import stocks_json FILENAME [(--new=NAME | --edit=account_id | --add=account_id)] [-d]
+```sh
+python -m pip install "https://github.com/lbonvarl/finary_uapi/releases/download/v0.3.0/finary_uapi-0.3.0-py3-none-any.whl"
+python -m finary_uapi --help
 ```
 
-## Examples
+For a local checkout, follow the [contributing guide](finary_uapi/CONTRIBUTING.md).
 
-* List crypto accounts, and display id and name
-```
-python -m finary_uapi holdings_accounts crypto | jq '.result[] | {id: .id, name: .name}'
-```
+## Sign in
 
-* List investment accounts, and display id and name
-```
-python -m finary_uapi holdings_accounts stocks | jq '.result[] | {id: .id, name: .name}'
-```
+Use a private working directory for the session files. On macOS and Linux, for
+example, you can use the following directory.
 
-* Import a CSV file from crypto.com in a new crypto account on Finary. Replace the filename and the account name
-```
-python -m finary_uapi import cryptocom crypto_transactions_record.csv --new Crypto.com
+```sh
+umask 077
+mkdir -p ~/.config/finary_uapi
+cd ~/.config/finary_uapi
 ```
 
-* Import a generic CSV file (see tests directory for a sample) in a new crypto account on Finary. 
-Replace the filename and the account name.
-```
-python -m finary_uapi import crypto_csv cryptodump.csv --new MyLovelyExchange
-```
+In that directory, create `credentials.json` using the
+[template](credentials.json.tpl), or set both `FINARY_EMAIL` and
+`FINARY_PASSWORD`. When both variables are set, they take precedence over the file.
 
-* Create a "Compte d'épargne' with a 1000€ balance at BNP Paribas
-```
-python -m finary_uapi holdings_accounts add checking testchecking "BNP Paribas" "Compte d'épargne" 1000
+```sh
+python -m finary_uapi signin >/dev/null
+python -m finary_uapi me
 ```
 
-* Print gross wealth
+If your account uses two-factor authentication, pass the current authenticator
+code as the argument to `signin`. Sign-in creates `jwt.json` and
+`localCookiesMozilla.txt`. Run subsequent commands from the same directory so
+the client can load the cookies and refresh the token. If the session expires,
+sign in again.
+
+Keep the credential and session files private. Sign-in output can contain
+session tokens, and `LOG_LEVEL=DEBUG` can include portfolio data.
+
+## Read your portfolio
+
+```sh
+python -m finary_uapi investments
+python -m finary_uapi holdings_accounts stocks
+python -m finary_uapi investments --org-id=family
+python -m finary_uapi checking_accounts transactions --page=-1 --start-date=2026-01-01 --marked=false
+python -m finary_uapi timeseries all gross
 ```
-python -m finary_uapi dashboard gross all | jq '.result["total"]["amount"]'
+
+Run `python -m finary_uapi --help` for the full command list. `--org-id` accepts
+an organization ID from the `organizations` command, or `family` to resolve the
+family organization automatically. Transaction commands return one page by default.
+Use `--page=-1` to fetch every page with the same filters. If a later page returns
+an API error, the result contains that error so scripts can detect an incomplete read.
+
+Python callers use the same session directory and pass a session to the endpoint
+function. The function returns the API's JSON response.
+
+```python
+from finary_uapi.auth import prepare_session
+from finary_uapi.user_portfolio import get_portfolio_investments
+
+with prepare_session() as session:
+    investments = get_portfolio_investments(session)
 ```
 
+## Import holdings
 
-## TODO
-* See [Issues](https://github.com/lasconic/finary/issues)
-* Tests :smile:
-* More typing hints
-* CSV export. Use pandas ?
-* Write, update, delete for Loans, Real estates, SCPIs are entirely TODO
-* Precious metal update
-* Interactive command line (it would make automation less fun, but manual use easier)
+The generic importers read UTF-8 comma-separated files. Headers are optional.
+Use the column order and header spelling shown in the samples.
 
-### Remarks for finary devs
-* Delete responses should be normalized, sometimes we get json back sometimes nothing but the 204 HTTP code.
+| Format | Sample or source |
+| --- | --- |
+| `crypto_csv` | [Crypto CSV](tests/data/cryptos.csv). Use one unit price per row. Rows with the same code are combined using a quantity-weighted price. |
+| `stocks_csv` | [Stocks CSV](tests/data/stocks.csv). The last column is the currency code. |
+| `stocks_json` | [Stocks JSON](tests/data/stocks.json). Supply an array of objects with the same fields as the CSV. |
+| `crowdlending_csv` | [Crowdlending CSV](tests/data/crowdlendings.csv). Use `YYYY-MM-DD` dates and match existing projects by account and project name. |
+| `cryptocom`, `nexo` | Use the corresponding provider's transaction export. |
 
+```sh
+python -m finary_uapi import stocks_csv stocks.csv --edit=ACCOUNT_ID -d
+python -m finary_uapi import crypto_csv cryptos.csv --new="My crypto account"
+python -m finary_uapi import crowdlending_csv crowdlendings.csv -d
+```
 
+- `--new=NAME` targets a named account. Crypto imports create it. Stocks imports
+  reuse a matching account when one exists.
+- `--edit=ACCOUNT_ID` updates matching holdings and adds missing ones. A stock
+  import skips positions whose quantity and buying price already match.
+- `--add=ACCOUNT_ID` submits rows through the add endpoint. Re-running an add
+  import can change positions again.
+- Stock imports look up the supplied account name or ID and create a stocks
+  account when there is no match. Use an account ID from `holdings_accounts stocks`
+  when targeting an existing account.
+- `-d` previews stocks and crowdlending imports without changing portfolio data.
+  It still authenticates and reads from Finary.
+- `-f` deletes existing crowdlending projects missing from the input, including
+  projects in accounts absent from the file. Pair it with `-d` to preview deletions.
+
+## Development and API verification
+
+Run the offline suite with `poetry run python -m pytest`. It measures line and
+branch coverage, including the CLI and importer subprocesses. For coding and
+live-test guidance, see [AGENTS.md](AGENTS.md) and the
+[contributing guide](finary_uapi/CONTRIBUTING.md). The [changelog](CHANGELOG.md)
+records the live checks performed for each release.
 
 ## Contributors ✨
 

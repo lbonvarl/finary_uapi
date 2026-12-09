@@ -1,13 +1,16 @@
 import json
 import logging
-from curl_cffi import requests
+from ._types import Session
 from .constants import API_ROOT
 
 
-def get_real_estates_placeid(session: requests.Session, search_str: str):
-    real_estates_url = f"{API_ROOT}/real_estates/autocomplete?query={search_str}"
-    x = session.get(real_estates_url)
-    logging.debug(json.dumps(x.json(), indent=4))
-    data = x.json()
-
-    return data["result"][0]["place_id"]
+def get_real_estates_placeid(session: Session, search_str: str):
+    response = session.get(
+        f"{API_ROOT}/real_estates/autocomplete", params={"query": search_str}
+    )
+    data = response.json()
+    logging.debug(json.dumps(data, indent=4))
+    places = data.get("result")
+    if not places:
+        raise ValueError(f"No place found for address {search_str!r}")
+    return places[0]["place_id"]

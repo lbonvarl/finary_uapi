@@ -1,9 +1,9 @@
 import json
 import logging
-from curl_cffi import requests
+from ._types import Session
 
 
-def get_and_print(session: requests.Session, url: str):
+def get_and_print(session: Session, url: str):
     x = session.get(url)
     result = {}
     if x.status_code in [200, 304]:
@@ -14,7 +14,7 @@ def get_and_print(session: requests.Session, url: str):
     return result
 
 
-def get_and_print_autocomplete(session: requests.Session, root_url: str, query: str):
+def get_and_print_autocomplete(session: Session, root_url: str, query: str):
     url = f"{root_url}/autocomplete"
     params = {}
     if query:
@@ -26,7 +26,7 @@ def get_and_print_autocomplete(session: requests.Session, root_url: str, query: 
 
 
 def get_and_print_most_popular(
-    session: requests.Session, root_url: str, country: str = "FR", limit: int = 20
+    session: Session, root_url: str, country: str = "FR", limit: int = 20
 ):
     """
     This function will get a list of `limit` popular watches for a given country,

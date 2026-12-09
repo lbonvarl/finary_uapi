@@ -1,11 +1,11 @@
 import http.cookiejar
 import json
-from curl_cffi import requests
+from ._types import Session
 from .constants import APP_ROOT, CLERK_ROOT, COOKIE_FILENAME, JWT_FILENAME
 
 
-def prepare_session() -> requests.Session:
-    s = requests.Session()
+def prepare_session() -> Session:
+    s = Session()
     file_name = JWT_FILENAME
 
     with open(file_name, "r") as json_file:

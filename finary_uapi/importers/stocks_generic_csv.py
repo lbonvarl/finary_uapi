@@ -1,37 +1,15 @@
-import csv
 import sys
 
-
-# "isin_code", "description","quantity","price","currency"
-def import_stocks_generic_csv(filename: str):
-    results = []
-    with open(filename, newline="") as csvfile:
-        sniffer = csv.Sniffer()
-        has_header = sniffer.has_header(csvfile.read(2048))
-        csvfile.seek(0)
-        csv_reader = csv.reader(csvfile, delimiter=",", quotechar='"')
-        if has_header:
-            next(csv_reader)
-        for row in csv_reader:
-            isin_code = row[0]
-            description = row[1]
-            quantity = row[2]
-            price = row[3]
-            currency = row[3]
-            results.append(
-                {
-                    "description": description,
-                    "isin_code": isin_code,
-                    "quantity": quantity,
-                    "price": price,
-                    "currency": currency,
-                }
-            )
-
-    return results
+from ._csv import read_generic_rows
 
 
-def main() -> int:  # pragma: nocover
+def import_stocks_generic_csv(filename: str) -> list[dict[str, str]]:
+    """Read securities with the price and ISO currency in separate columns."""
+    columns = ("isin_code", "description", "quantity", "price", "currency")
+    return [dict(zip(columns, row)) for _, row in read_generic_rows(filename, columns)]
+
+
+def main() -> int:
     """Main entry point."""
     args = sys.argv[1:]
     result = import_stocks_generic_csv(args[0])
@@ -41,5 +19,5 @@ def main() -> int:  # pragma: nocover
     return 0
 
 
-if __name__ == "__main__":  # pragma: nocover
+if __name__ == "__main__":
     sys.exit(main())

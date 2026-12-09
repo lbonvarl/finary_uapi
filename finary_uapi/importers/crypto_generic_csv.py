@@ -1,36 +1,42 @@
-import csv
 import sys
+from math import isfinite
+
+from ._csv import read_generic_rows
 
 
-# code,quantity,price
-# BTC,1.5,13456.77
-def import_crypto_generic_csv(filename: str):
-    results = {}
-    with open(filename, newline="") as csvfile:
-        sniffer = csv.Sniffer()
-        has_header = sniffer.has_header(csvfile.read(2048))
-        csvfile.seek(0)
-        csv_reader = csv.reader(csvfile, delimiter=",", quotechar='"')
-        if has_header:
-            next(csv_reader)
-        for row in csv_reader:
-            code = row[0]
-            quantity = float(row[1])
-            price = float(row[2])
-            if code not in results:
-                results[code] = {"quantity": quantity, "price": price}
-            else:
-                old_quantity = float(results[code]["quantity"])
-                old_price = float(results[code]["price"])
-                results[code] = {
-                    "quantity": quantity + old_quantity,
-                    "price": (old_quantity * old_price + price)
-                    / (old_quantity + quantity),
-                }
+def import_crypto_generic_csv(filename: str) -> dict[str, dict[str, float]]:
+    """Read crypto quantities and calculate weighted average unit prices."""
+    results: dict[str, dict[str, float]] = {}
+    for line_number, row in read_generic_rows(filename, ("code", "quantity", "price")):
+        code = row[0].strip()
+        try:
+            quantity, price = float(row[1]), float(row[2])
+        except ValueError as error:
+            raise ValueError(
+                f"{filename}:{line_number}: expected numeric quantity and unit price"
+            ) from error
+        if not code or not isfinite(quantity) or not isfinite(price):
+            raise ValueError(
+                f"{filename}:{line_number}: expected a code and finite quantity and price"
+            )
+        previous = results.get(code)
+        if previous is None:
+            results[code] = {"quantity": quantity, "price": price}
+            continue
+
+        total_quantity = previous["quantity"] + quantity
+        if total_quantity == 0:
+            del results[code]
+            continue
+        total_cost = previous["quantity"] * previous["price"] + quantity * price
+        results[code] = {
+            "quantity": total_quantity,
+            "price": total_cost / total_quantity,
+        }
     return results
 
 
-def main() -> int:  # pragma: nocover
+def main() -> int:
     """Main entry point."""
     args = sys.argv[1:]
     result = import_crypto_generic_csv(args[0])
@@ -40,5 +46,5 @@ def main() -> int:  # pragma: nocover
     return 0
 
 
-if __name__ == "__main__":  # pragma: nocover
+if __name__ == "__main__":
     sys.exit(main())

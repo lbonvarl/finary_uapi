@@ -1,7 +1,7 @@
 import json
 import logging
 from typing import Any, Dict
-from curl_cffi import requests
+from ._types import Session
 
 from .constants import API_ROOT
 from .institutions import get_institutions
@@ -11,12 +11,12 @@ holdings_accounts_url = f"{API_ROOT}/users/me/holdings_accounts"
 
 
 def add_holdings_account(
-    session: requests.Session,
+    session: Session,
     name: str,
     type: str,
     currency: str = "USD",
-    bank_account_type={},
-    institution={},
+    bank_account_type: dict[str, Any] | None = None,
+    institution: dict[str, Any] | None = None,
     balance=None,
 ):
     """
@@ -44,7 +44,7 @@ def add_holdings_account(
     return x.json()
 
 
-def get_holdings_accounts(session: requests.Session, type: str = ""):
+def get_holdings_accounts(session: Session, type: str = ""):
     """
     type can be "crypto", "stocks", "crowdlending" or empty for all accounts
     """
@@ -57,19 +57,19 @@ def get_holdings_accounts(session: requests.Session, type: str = ""):
     return x.json()
 
 
-def delete_holdings_account(session: requests.Session, account_id: str):
+def delete_holdings_account(session: Session, account_id: str):
     """
     account_id is the alphanumeric id of the account, as provided by GET
     """
     url = f"{holdings_accounts_url}/{account_id}"
     x = session.delete(url)
+    if x.status_code == 204:
+        return {}
     logging.debug(json.dumps(x.json(), indent=4))
     return x.json()
 
 
-def update_holdings_account(
-    session: requests.Session, account_id: str, name: str, balance=None
-):
+def update_holdings_account(session: Session, account_id: str, name: str, balance=None):
     """
     account_id is the alphanumeric id of the account, as provided by GET
     """
@@ -88,9 +88,7 @@ def update_holdings_account(
 
 
 # convenience functions
-def get_holdings_account_per_name_or_id(
-    session: requests.Session, name: str, type: str = ""
-):
+def get_holdings_account_per_name_or_id(session: Session, name: str, type: str = ""):
     accounts = get_holdings_accounts(session, type)
     for a in accounts["result"]:
         if a["name"] == name or a["id"] == name:
@@ -99,7 +97,7 @@ def get_holdings_account_per_name_or_id(
 
 
 def add_checking_saving_account(
-    session: requests.Session,
+    session: Session,
     account_name: str,
     institution_name: str,
     account_type: str,
@@ -107,11 +105,10 @@ def add_checking_saving_account(
 ):
     # TODO currency
     institutions = get_institutions(session, institution_name)
-    if institutions and "result" in institutions:
-        institution = institutions["result"][0]
-    else:
+    if not institutions or not institutions.get("result"):
         logging.error(f"Can't find institution : [{institution_name}]")
         return {}
+    institution = institutions["result"][0]
     bank_account_type = get_bank_account_type_per_name(session, "cash", account_type)
     if not bank_account_type:
         logging.error(f"Can't find bank account type : [{account_type}]")

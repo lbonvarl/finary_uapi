@@ -2,12 +2,11 @@
 Finary API client and command line tool to interact with your
 account.
 
-This module is maintained by lasconic.
-You can always get the latest version of this module at:
-    https://github.com/lasconic/finary-uapi
+Originally maintained by lasconic. This fork is available at
+https://github.com/lbonvarl/finary_uapi.
 """
 
-__version__ = "0.2.3"
+__version__ = "0.3.0"
 __author__ = "lasconic"
 __copyright__ = """
 Copyright (c) 2021-2022, lasconic

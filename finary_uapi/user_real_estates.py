@@ -1,4 +1,4 @@
-from curl_cffi import requests
+from ._types import Session
 from .constants import API_ROOT
 from .utils import get_and_print
 from .real_estates import get_real_estates_placeid
@@ -8,13 +8,13 @@ from typing import Dict, Union
 from .user_me import get_display_currency_code, update_display_currency_by_code
 
 
-def get_user_real_estates(session: requests.Session):
+def get_user_real_estates(session: Session):
     url = f"{API_ROOT}/users/me/real_estates"
     return get_and_print(session, url)
 
 
 def add_user_real_estates(
-    session: requests.Session,
+    session: Session,
     # category: rent, live_primary, live_secondary, other
     category,
     # use to get the place ID from address
@@ -95,7 +95,7 @@ def add_user_real_estates(
 
 
 def update_user_real_estates(
-    session: requests.Session,
+    session: Session,
     # category: rent, live_primary, live_secondary, other
     category,
     # 'asset_id' is the id of the asset for this user, as provided by GET
@@ -130,7 +130,7 @@ def update_user_real_estates(
     data["ownership_percentage"] = float(ownership_percentage)
     data["id"] = asset_id
     if category == "rent":
-        data["monthly_rent"] = int(monthly_rent)
+        data["monthly_rent"] = float(monthly_rent)
     data_json = json.dumps(data)
     headers = {}
     headers["Content-Length"] = str(len(data_json))
@@ -139,7 +139,7 @@ def update_user_real_estates(
     return x.json()
 
 
-def delete_user_real_estates(session: requests.Session, asset_id):
+def delete_user_real_estates(session: Session, asset_id):
     """
     `asset_id` is the id of the asset for this user, as provided by GET
     """
@@ -153,7 +153,7 @@ def delete_user_real_estates(session: requests.Session, asset_id):
 
 
 def add_user_real_estates_with_currency(
-    session: requests.Session,
+    session: Session,
     category,
     address,
     # currency code used by this real estate object
@@ -171,14 +171,12 @@ def add_user_real_estates_with_currency(
     rental_period="annual",
     rental_type="nue",
 ):
-    current_display_currency = ""
-    if not currency_code:
-        currency_code = ""
-    else:  # minimize number of calls, currency None or "" -> no call
-        current_display_currency = get_display_currency_code(session)
-    result = ""
-    if currency_code == current_display_currency:
-        result = add_user_real_estates(
+    current_currency = get_display_currency_code(session) if currency_code else ""
+    changed_currency = bool(currency_code and currency_code != current_currency)
+    try:
+        if changed_currency:
+            update_display_currency_by_code(session, currency_code)
+        return add_user_real_estates(
             session,
             category,
             address,
@@ -194,23 +192,6 @@ def add_user_real_estates_with_currency(
             rental_period,
             rental_type,
         )
-    else:
-        update_display_currency_by_code(session, currency_code)
-        result = add_user_real_estates(
-            session,
-            category,
-            address,
-            user_estimated_value,
-            description,
-            surface,
-            buying_price,
-            building_type,
-            ownership_percentage,
-            monthly_charges,
-            monthly_rent,
-            yearly_taxes,
-            rental_period,
-            rental_type,
-        )
-        update_display_currency_by_code(session, current_display_currency)
-    return result
+    finally:
+        if changed_currency:
+            update_display_currency_by_code(session, current_currency)

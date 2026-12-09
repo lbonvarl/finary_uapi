@@ -1,7 +1,6 @@
 import json
 import logging
-from curl_cffi import requests
-from typing import Dict, Union
+from ._types import Session
 
 from .constants import API_ROOT
 from .utils import get_and_print
@@ -9,7 +8,7 @@ from .utils import get_and_print
 portfolio_api = f"{API_ROOT}/users/me/portfolio"
 
 
-def get_portfolio(session: requests.Session, portfolio_type: str):
+def get_portfolio(session: Session, portfolio_type: str):
     """
     portfolio_type is "investments", "cryptos", "crowdlendings"
     """
@@ -17,27 +16,27 @@ def get_portfolio(session: requests.Session, portfolio_type: str):
     return get_and_print(session, url)
 
 
-def get_portfolio_crowdlendings(session: requests.Session):
+def get_portfolio_crowdlendings(session: Session):
     return get_portfolio(session, "crowdlendings")
 
 
-def get_portfolio_crowdlendings_distribution(session: requests.Session):
+def get_portfolio_crowdlendings_distribution(session: Session):
     return get_portfolio_distribution(session, "crowdlendings", "account")
 
 
-def get_portfolio_cryptos(session: requests.Session):
+def get_portfolio_cryptos(session: Session):
     return get_portfolio(session, "cryptos")
 
 
-def get_portfolio_cryptos_distribution(session: requests.Session):
+def get_portfolio_cryptos_distribution(session: Session):
     return get_portfolio_distribution(session, "cryptos", "crypto")
 
 
-def get_portfolio_investments(session: requests.Session):
+def get_portfolio_investments(session: Session):
     return get_portfolio(session, "investments")
 
 
-def get_portfolio_timeseries(session: requests.Session, period: str, type: str):
+def get_portfolio_timeseries(session: Session, period: str, type: str):
     """
     `period` can be "all", "1w", "1m", "ytd", "1y". If not specified, Finary will use "all"
     `type` can be "gross", "net", "finary" (aka financial)
@@ -53,9 +52,7 @@ def get_portfolio_timeseries(session: requests.Session, period: str, type: str):
     return x.json()
 
 
-def get_portfolio_distribution(
-    session: requests.Session, portfolio_type: str, type: str
-):
+def get_portfolio_distribution(session: Session, portfolio_type: str, type: str):
     """
     `portfolio_type` is "investments", "cryptos" or "crowdlendings"
     `type` is "crypto" or "stock" or "sector" or "account" (all ?)
@@ -69,17 +66,17 @@ def get_portfolio_distribution(
     return x.json()
 
 
-def get_portfolio_investments_dividends(session: requests.Session):
+def get_portfolio_investments_dividends(session: Session):
     portfolio_type = "investments"
     url = f"{portfolio_api}/{portfolio_type}/dividends"
     return get_and_print(session, url)
 
 
 def get_portfolio_transactions(
-    session: requests.Session,
+    session: Session,
     portfolio_type: str = "checking_accounts",
-    page: int = 1,
-    per_page: int = 50,
+    page: int | str = 1,
+    per_page: int | str = 50,
     query: str = "",
     account_id: str = "",
     institution_id: str = "",
@@ -90,9 +87,9 @@ def get_portfolio_transactions(
     """
     `portfolio_type` is  "investments", "checking_accounts", "credit_accounts"
     `start_date` and `end_date` should be in YYYY-MM-DD format
-    `marked` can be "true" or "false"
+    `marked` can be "true" or "false". Use `page=-1` to fetch every page.
     """
-    if page == "-1":
+    if page in (-1, "-1"):
         return get_portfolio_unpaged_transactions(
             session,
             portfolio_type=portfolio_type,
@@ -105,7 +102,7 @@ def get_portfolio_transactions(
             marked=marked,
         )
     url = f"{portfolio_api}/{portfolio_type}/transactions"
-    params: Dict[str, Union[str, int]] = {}
+    params: dict[str, str | int] = {}
     params["page"] = page
     params["per_page"] = per_page
     if query:
@@ -125,9 +122,9 @@ def get_portfolio_transactions(
 
 
 def get_portfolio_checking_accounts_transactions(
-    session: requests.Session,
-    page: int = 1,
-    per_page: int = 50,
+    session: Session,
+    page: int | str = 1,
+    per_page: int | str = 50,
     query: str = "",
     account_id: str = "",
     institution_id: str = "",
@@ -151,9 +148,9 @@ def get_portfolio_checking_accounts_transactions(
 
 
 def get_portfolio_credit_accounts_transactions(
-    session: requests.Session,
-    page: int = 1,
-    per_page: int = 50,
+    session: Session,
+    page: int | str = 1,
+    per_page: int | str = 50,
     query: str = "",
     account_id: str = "",
     institution_id: str = "",
@@ -177,9 +174,9 @@ def get_portfolio_credit_accounts_transactions(
 
 
 def get_portfolio_investments_transactions(
-    session: requests.Session,
-    page: int = 1,
-    per_page: int = 50,
+    session: Session,
+    page: int | str = 1,
+    per_page: int | str = 50,
     query: str = "",
     account_id: str = "",
     institution_id: str = "",
@@ -203,9 +200,9 @@ def get_portfolio_investments_transactions(
 
 
 def get_portfolio_unpaged_transactions(
-    session: requests.Session,
+    session: Session,
     portfolio_type: str = "checking_accounts",
-    per_page=50,
+    per_page: int | str = 50,
     query: str = "",
     account_id: str = "",
     institution_id: str = "",
@@ -213,48 +210,37 @@ def get_portfolio_unpaged_transactions(
     end_date: str = "",
     marked: str = "",
 ):
-    """
-    Retrieves all transactions for a given portfolio type without pagination.
-
-    This function calls get_portfolio_transactions multiple times, incrementing the page
-    number until there are no more results. It then extends the "result" array of the first response.
-    """
+    """Aggregate transaction pages or return the API error that interrupted them."""
+    filters = {
+        "query": query,
+        "account_id": account_id,
+        "institution_id": institution_id,
+        "start_date": start_date,
+        "end_date": end_date,
+        "marked": marked,
+    }
     page = 1
-
-    first_response = get_portfolio_transactions(
-        session,
-        portfolio_type,
-        page,
-        per_page,
-        query,
-        account_id,
-        institution_id,
-        start_date,
-        end_date,
-        marked,
+    response = get_portfolio_transactions(
+        session, portfolio_type, page, per_page, **filters
     )
+    if response.get("error") or not isinstance(response.get("result"), list):
+        return response
 
-    if "result" not in first_response:
-        return first_response
+    if not response["result"]:
+        return response
 
+    transactions = list(response["result"])
     while True:
         page += 1
         next_response = get_portfolio_transactions(
-            session,
-            portfolio_type,
-            page,
-            per_page,
-            query,
-            account_id,
-            institution_id,
-            start_date,
-            end_date,
-            marked,
+            session, portfolio_type, page, per_page, **filters
         )
-
-        if "result" not in next_response or not next_response["result"]:
+        if next_response.get("error") or not isinstance(
+            next_response.get("result"), list
+        ):
+            return next_response
+        if not next_response["result"]:
             break
+        transactions.extend(next_response["result"])
 
-        first_response["result"].extend(next_response["result"])
-
-    return first_response
+    return {**response, "result": transactions}
