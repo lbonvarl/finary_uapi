@@ -1,5 +1,8 @@
 from http.cookiejar import MozillaCookieJar
 import json
+import logging
+import os
+import stat
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -13,7 +16,22 @@ from finary_uapi.constants import (
     CREDENTIAL_FILE,
     JWT_FILENAME,
 )
+from finary_uapi.errors import SessionNotFoundError, SignInError
 from finary_uapi.signin import signin
+
+posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+
+
+def mode(path: str) -> int:
+    return stat.S_IMODE(Path(path).stat().st_mode)
+
+
+def save_session(token: str = "old-token") -> None:
+    Path(JWT_FILENAME).write_text(
+        json.dumps({"session_id": "test-session", "session_token": token}),
+        encoding="utf-8",
+    )
+    MozillaCookieJar(COOKIE_FILENAME).save()
 
 
 @pytest.fixture(autouse=True)
@@ -89,7 +107,7 @@ def test_missing_mfa_keeps_existing_files(monkeypatch, http: Mock, response) -> 
     Path(COOKIE_FILENAME).write_text("old cookies", encoding="utf-8")
     http.side_effect = [response({"response": {"status": "needs_second_factor"}})]
 
-    with pytest.raises(RuntimeError, match="OTP code is required"):
+    with pytest.raises(SignInError, match="OTP code is required"):
         signin()
 
     assert Path(JWT_FILENAME).read_text() == "old token"
@@ -97,12 +115,10 @@ def test_missing_mfa_keeps_existing_files(monkeypatch, http: Mock, response) -> 
 
 
 @pytest.mark.parametrize("status", [200, 403])
-def test_prepare_session_refresh_or_cached_token(status, http: Mock, response) -> None:
-    Path(JWT_FILENAME).write_text(
-        json.dumps({"session_id": "test-session", "session_token": "old-token"}),
-        encoding="utf-8",
-    )
-    MozillaCookieJar(COOKIE_FILENAME).save()
+def test_prepare_session_refresh_or_cached_token(
+    status, http: Mock, response, caplog
+) -> None:
+    save_session()
     http.side_effect = [response({"jwt": "new-token"}, status=status)]
 
     expected_token = "new-token" if status == 200 else "old-token"
@@ -115,6 +131,14 @@ def test_prepare_session_refresh_or_cached_token(status, http: Mock, response) -
         url=f"{CLERK_ROOT}/v1/client/sessions/test-session/tokens",
         headers={"Origin": APP_ROOT, "Referer": APP_ROOT},
     )
+    warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    if status == 200:
+        assert warnings == []
+    else:
+        assert warnings == [
+            "Session token refresh failed with HTTP 403; using the saved token. "
+            "Run signin again if requests are rejected."
+        ]
 
 
 def test_rejected_mfa_does_not_save_session(monkeypatch, http: Mock, response) -> None:
@@ -126,7 +150,7 @@ def test_rejected_mfa_does_not_save_session(monkeypatch, http: Mock, response) -
         response({"errors": [{"long_message": "Incorrect code"}]}, status=422),
     ]
 
-    with pytest.raises(RuntimeError, match="Login failed: Incorrect code"):
+    with pytest.raises(SignInError, match="Login failed: Incorrect code"):
         signin("000000")
 
     assert not Path(JWT_FILENAME).exists()
@@ -134,14 +158,23 @@ def test_rejected_mfa_does_not_save_session(monkeypatch, http: Mock, response) -
 
 
 @pytest.mark.parametrize(
-    "status,payload",
+    "status,payload,message",
     [
-        (429, {"errors": [{"long_message": "Too many requests"}]}),
-        (200, {"response": {"status": "needs_first_factor"}}),
+        (
+            429,
+            {"errors": [{"long_message": "Too many requests"}]},
+            "^Login failed: Too many requests$",
+        ),
+        (503, None, "^Login failed with HTTP 503$"),
+        (
+            200,
+            {"response": {"status": "needs_first_factor"}},
+            "^Sign-in did not complete \\(status: needs_first_factor\\)$",
+        ),
     ],
 )
 def test_incomplete_signin_does_not_replace_saved_session(
-    status, payload, monkeypatch, http: Mock, response
+    status, payload, message, monkeypatch, http: Mock, response
 ) -> None:
     monkeypatch.setenv("FINARY_EMAIL", "unit@example.test")
     monkeypatch.setenv("FINARY_PASSWORD", "test-password")
@@ -149,7 +182,56 @@ def test_incomplete_signin_does_not_replace_saved_session(
     Path(COOKIE_FILENAME).write_text("old cookies", encoding="utf-8")
     http.side_effect = [response(payload, status=status)]
 
-    assert signin() == payload
+    with pytest.raises(SignInError, match=message):
+        signin()
     assert http.call_count == 1
     assert Path(JWT_FILENAME).read_text() == "old token"
     assert Path(COOKIE_FILENAME).read_text() == "old cookies"
+
+
+@pytest.mark.parametrize("missing", [JWT_FILENAME, COOKIE_FILENAME])
+def test_missing_session_files_ask_for_signin(missing, http: Mock) -> None:
+    save_session()
+    Path(missing).unlink()
+
+    with pytest.raises(SessionNotFoundError) as caught:
+        auth.prepare_session()
+
+    message = str(caught.value)
+    assert missing in message
+    assert "python -m finary_uapi signin" in message
+    http.assert_not_called()
+
+
+@posix_only
+def test_refreshed_token_file_is_private(http: Mock, response) -> None:
+    save_session()
+    os.chmod(JWT_FILENAME, 0o644)
+    http.side_effect = [response({"jwt": "new-token"})]
+
+    auth.prepare_session().close()
+
+    assert mode(JWT_FILENAME) == 0o600
+
+
+@posix_only
+@pytest.mark.parametrize("existing", [False, True])
+def test_signin_session_files_are_private(
+    existing, monkeypatch, http: Mock, response
+) -> None:
+    monkeypatch.setenv("FINARY_EMAIL", "unit@example.test")
+    monkeypatch.setenv("FINARY_PASSWORD", "test-password")
+    previous = os.umask(0o022)
+    if existing:
+        for name in (JWT_FILENAME, COOKIE_FILENAME):
+            Path(name).write_text("old", encoding="utf-8")
+            os.chmod(name, 0o644)
+    http.side_effect = [response(completed_signin())]
+
+    try:
+        signin()
+    finally:
+        os.umask(previous)
+
+    assert mode(JWT_FILENAME) == 0o600
+    assert mode(COOKIE_FILENAME) == 0o600
