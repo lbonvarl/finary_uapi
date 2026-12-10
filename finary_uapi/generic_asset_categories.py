@@ -1,13 +1,10 @@
-import json
-import logging
+from typing import Any
+
 from ._types import Session
-
 from .constants import API_ROOT
+from .utils import request_json
 
 
-def get_generic_asset_categories(session: Session):
-    """ """
+def get_generic_asset_categories(session: Session) -> Any:
     url = f"{API_ROOT}/generic_asset_categories/autocomplete"
-    x = session.get(url)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url)

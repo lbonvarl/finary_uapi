@@ -3,6 +3,7 @@ from unittest.mock import Mock, call
 import pytest
 
 from finary_uapi.constants import API_ROOT
+from finary_uapi.errors import FinaryAPIError, FinaryError
 from finary_uapi.user_portfolio import (
     get_portfolio_checking_accounts_transactions,
     get_portfolio_credit_accounts_transactions,
@@ -66,23 +67,26 @@ def test_fetch_all_pages_preserves_filters_and_result_order(
     ]
 
 
-@pytest.mark.parametrize(
-    "prior_pages, failure",
-    [
-        ([], {"error": "unauthorized"}),
-        ([{"result": [{"id": 1}]}], {"error": "unavailable", "result": None}),
-        ([{"result": [{"id": 1}]}], {"error": "unavailable", "result": []}),
-    ],
-)
-def test_pagination_propagates_api_errors(
-    prior_pages, failure, session, http: Mock, response
+@pytest.mark.parametrize("prior_pages", [[], [{"result": [{"id": 1}]}]])
+def test_pagination_raises_on_api_errors(
+    prior_pages, session, http: Mock, response
 ) -> None:
     http.side_effect = [response(page) for page in prior_pages] + [
-        response(failure, status=503)
+        response({"error": "unavailable", "result": None}, status=503)
     ]
 
-    assert get_portfolio_transactions(session, page=-1) == failure
+    with pytest.raises(FinaryAPIError, match="HTTP 503: unavailable"):
+        get_portfolio_transactions(session, page=-1)
     assert http.call_count == len(prior_pages) + 1
+
+
+def test_pagination_rejects_a_later_page_without_results(
+    session, http: Mock, response
+) -> None:
+    http.side_effect = [response({"result": [{"id": 1}]}), response({"result": None})]
+
+    with pytest.raises(FinaryError, match="page 2 has no result list"):
+        get_portfolio_transactions(session, page=-1)
 
 
 def test_empty_first_page_stops_pagination(session, http: Mock, response) -> None:

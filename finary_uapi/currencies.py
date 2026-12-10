@@ -1,10 +1,11 @@
-import logging
-from .constants import API_ROOT
+from typing import Any
+
 from ._types import Session
-import json
+from .constants import API_ROOT
+from .utils import request_json
 
 
-def get_currencies(session: Session, type: str, query: str):
+def get_currencies(session: Session, type: str, query: str) -> Any:
     """
     type = 'crypto' or 'fiat'
     """
@@ -14,10 +15,7 @@ def get_currencies(session: Session, type: str, query: str):
         params["type"] = type
     if query:
         params["query"] = query
-
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 # utils functions

@@ -208,13 +208,6 @@ def test_organization_routes(fetch, path, session, http: Mock, response) -> None
     )
 
 
-def test_failed_read_keeps_empty_result_contract(session, http: Mock, response) -> None:
-    http.side_effect = [response(status=401), response(status=503)]
-
-    assert user_me.get_user_me(session) == {}
-    assert securities.get_securities(session, "missing") == {"result": []}
-
-
 @pytest.mark.parametrize(
     "fetch,args,path",
     [

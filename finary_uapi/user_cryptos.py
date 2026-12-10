@@ -1,16 +1,13 @@
-import json
 import logging
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request_json, send_json
 from .currencies import get_cryptocurrency_by_code
 
 
 def get_user_cryptos(session: Session):
     url = f"{API_ROOT}/users/me/cryptos"
-    x = session.get(url)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url)
 
 
 def delete_user_crypto(session: Session, crypto_id):
@@ -18,12 +15,7 @@ def delete_user_crypto(session: Session, crypto_id):
     crypto_id is the numerical id of the crypto for this user, as provided by GET
     """
     url = f"{API_ROOT}/users/me/cryptos/{crypto_id}"
-    x = session.delete(url)
-    logging.debug(x.status_code)
-    if x.status_code == 204:
-        return {}
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "DELETE", url)
 
 
 def add_user_crypto(
@@ -43,14 +35,7 @@ def add_user_crypto(
     data["buying_price"] = buying_price
     data["correlation_id"] = correlation_id
     data["holdings_account"] = {"id": holdings_account_id}
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(url, data=data_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "POST", url, data)
 
 
 def update_user_crypto(session: Session, crypto, quantity, buying_price):
@@ -61,14 +46,7 @@ def update_user_crypto(session: Session, crypto, quantity, buying_price):
     crypto["quantity"] = quantity
     crypto["buying_price"] = buying_price
     url = f"{API_ROOT}/users/me/cryptos/{crypto_id}"
-    crypto_json = json.dumps(crypto)
-    headers = {}
-    headers["Content-Length"] = str(len(crypto_json))
-    headers["Content-Type"] = "application/json"
-    x = session.put(url, data=crypto_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "PUT", url, crypto)
 
 
 # convenience functions

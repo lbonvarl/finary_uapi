@@ -1,8 +1,8 @@
-import json
 import logging
 from typing import Dict, Union
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request, request_json, send_json
 from .user_holdings_accounts import (
     get_holdings_account_per_name_or_id,
     add_holdings_account,
@@ -12,23 +12,13 @@ CROWDLENDINGS_URL = f"{API_ROOT}/users/me/crowdlendings"
 
 
 def get_user_crowdlendings(session: Session):
-    x = session.get(CROWDLENDINGS_URL)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", CROWDLENDINGS_URL)
 
 
 def update_user_crowdlending(session: Session, crowdlending):
     crowdlending_id = crowdlending["id"]
     url = f"{CROWDLENDINGS_URL}/{crowdlending_id}"
-    crowdlending_json = json.dumps(crowdlending)
-    headers = {}
-    headers["Content-Length"] = str(len(crowdlending_json))
-    headers["Content-Type"] = "application/json"
-    x = session.put(url, data=crowdlending_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "PUT", url, crowdlending)
 
 
 def delete_user_crowdlending(session: Session, crowdlending_id):
@@ -36,9 +26,7 @@ def delete_user_crowdlending(session: Session, crowdlending_id):
     crowdlending_id is the numerical id of the crowdlending for this user, as provided by GET
     """
     url = f"{CROWDLENDINGS_URL}/{crowdlending_id}"
-    x = session.delete(url)
-    logging.debug(x.status_code)
-    return x.status_code
+    return request(session, "DELETE", url).status_code
 
 
 def add_user_crowdlending(
@@ -65,14 +53,7 @@ def add_user_crowdlending(
     data["month_duration"] = month_duration
     data["name"] = name
     data["start_date"] = start_date
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(CROWDLENDINGS_URL, data=data_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "POST", CROWDLENDINGS_URL, data)
 
 
 # convenience functions

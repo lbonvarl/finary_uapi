@@ -1,8 +1,8 @@
-import json
 import logging
 from decimal import Decimal, InvalidOperation
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request, request_json, send_json
 from .securities import get_securities, guess_security
 from .user_holdings_accounts import (
     get_holdings_account_per_name_or_id,
@@ -12,9 +12,7 @@ from .user_holdings_accounts import (
 
 def get_user_securities(session: Session):
     url = f"{API_ROOT}/users/me/securities"
-    x = session.get(url)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url)
 
 
 def add_user_security(
@@ -30,14 +28,7 @@ def add_user_security(
     data["buying_price"] = buying_price
     data["correlation_id"] = correlation_id
     data["quantity"] = quantity
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(url, data=data_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "POST", url, data)
 
 
 def update_user_security(
@@ -50,14 +41,7 @@ def update_user_security(
     data["buying_price"] = buying_price
     data["symbol"] = security["security"]
     data["holdings_account"] = {"id": account_id}
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.put(url, data=data_json, headers=headers)
-    logging.debug(x.status_code)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "PUT", url, data)
 
 
 def delete_user_security(session: Session, security_id):
@@ -65,9 +49,7 @@ def delete_user_security(session: Session, security_id):
     `security_id` is the id of the asset for this user, as provided by GET
     """
     url = f"{API_ROOT}/users/me/securities/{security_id}"
-    x = session.delete(url)
-    logging.debug(x.status_code)
-    return x.status_code
+    return request(session, "DELETE", url).status_code
 
 
 # convenience functions

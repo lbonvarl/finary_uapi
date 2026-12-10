@@ -1,18 +1,14 @@
-import logging
-from .constants import API_ROOT
+from typing import Any
+
 from ._types import Session
-import json
+from .constants import API_ROOT
+from .utils import request_json
 
 
-def get_institutions(session: Session, name: str):
-    """
-    name
-    """
+def get_institutions(session: Session, name: str) -> Any:
+    """Search the institutions (banks) Finary can link, by name."""
     url = f"{API_ROOT}/users/me/institutions/autocomplete"
     params = {}
     if name:
         params["name"] = name
-
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)

@@ -1,4 +1,3 @@
-import json
 import logging
 from typing import Any, Dict
 from ._types import Session
@@ -6,6 +5,7 @@ from ._types import Session
 from .constants import API_ROOT
 from .institutions import get_institutions
 from .bank_account_types import get_bank_account_type_per_name
+from .utils import request_json, send_json
 
 holdings_accounts_url = f"{API_ROOT}/users/me/holdings_accounts"
 
@@ -35,13 +35,7 @@ def add_holdings_account(
         data["institution"] = institution
     if balance is not None:
         data["balance"] = balance
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(url, data=data_json, headers=headers)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "POST", url, data)
 
 
 def get_holdings_accounts(session: Session, type: str = ""):
@@ -52,9 +46,7 @@ def get_holdings_accounts(session: Session, type: str = ""):
     params = {}
     if type:
         params["manual_type"] = type
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 def delete_holdings_account(session: Session, account_id: str):
@@ -62,11 +54,7 @@ def delete_holdings_account(session: Session, account_id: str):
     account_id is the alphanumeric id of the account, as provided by GET
     """
     url = f"{holdings_accounts_url}/{account_id}"
-    x = session.delete(url)
-    if x.status_code == 204:
-        return {}
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "DELETE", url)
 
 
 def update_holdings_account(session: Session, account_id: str, name: str, balance=None):
@@ -78,13 +66,7 @@ def update_holdings_account(session: Session, account_id: str, name: str, balanc
     data["name"] = name
     if balance is not None:
         data["balance"] = balance
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.put(url, data=data_json, headers=headers)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "PUT", url, data)
 
 
 # convenience functions

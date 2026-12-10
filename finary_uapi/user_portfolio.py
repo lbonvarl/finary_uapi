@@ -1,9 +1,8 @@
-import json
-import logging
 from ._types import Session
 
 from .constants import API_ROOT
-from .utils import get_and_print
+from .errors import FinaryError
+from .utils import get_and_print, request_json
 
 portfolio_api = f"{API_ROOT}/users/me/portfolio"
 
@@ -47,9 +46,7 @@ def get_portfolio_timeseries(session: Session, period: str, type: str):
         params["type"] = type
     if period:
         params["period"] = period
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 def get_portfolio_distribution(session: Session, portfolio_type: str, type: str):
@@ -61,9 +58,7 @@ def get_portfolio_distribution(session: Session, portfolio_type: str, type: str)
     params = {}
     if type:
         params["type"] = type
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 def get_portfolio_investments_dividends(session: Session):
@@ -117,8 +112,7 @@ def get_portfolio_transactions(
         params["end_date"] = end_date
     if marked:
         params["marked"] = marked
-    x = session.get(url, params=params)
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 def get_portfolio_checking_accounts_transactions(
@@ -210,7 +204,12 @@ def get_portfolio_unpaged_transactions(
     end_date: str = "",
     marked: str = "",
 ):
-    """Aggregate transaction pages or return the API error that interrupted them."""
+    """Aggregate every transaction page.
+
+    An HTTP error on any page raises `FinaryAPIError`, so a partial list is
+    never returned as if it were complete. A first page without a result list
+    is returned unchanged; a later one raises `FinaryError`.
+    """
     filters = {
         "query": query,
         "account_id": account_id,
@@ -223,10 +222,7 @@ def get_portfolio_unpaged_transactions(
     response = get_portfolio_transactions(
         session, portfolio_type, page, per_page, **filters
     )
-    if response.get("error") or not isinstance(response.get("result"), list):
-        return response
-
-    if not response["result"]:
+    if not isinstance(response.get("result"), list) or not response["result"]:
         return response
 
     transactions = list(response["result"])
@@ -235,10 +231,11 @@ def get_portfolio_unpaged_transactions(
         next_response = get_portfolio_transactions(
             session, portfolio_type, page, per_page, **filters
         )
-        if next_response.get("error") or not isinstance(
-            next_response.get("result"), list
-        ):
-            return next_response
+        if not isinstance(next_response.get("result"), list):
+            raise FinaryError(
+                f"Transactions page {page} has no result list; "
+                "the read is incomplete"
+            )
         if not next_response["result"]:
             break
         transactions.extend(next_response["result"])

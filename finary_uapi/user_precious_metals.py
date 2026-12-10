@@ -1,15 +1,12 @@
-import json
-import logging
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request, request_json, send_json
 from .precious_metals import get_precious_metals
 
 
 def get_user_precious_metals(session: Session):
     url = f"{API_ROOT}/users/me/precious_metals"
-    x = session.get(url)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url)
 
 
 def add_user_precious_metals(
@@ -20,13 +17,7 @@ def add_user_precious_metals(
     data["quantity"] = quantity
     data["buying_price"] = buying_price
     data["precious_metal"] = {"id": precious_metal_id}
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(url, data=data_json, headers=headers)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return send_json(session, "POST", url, data)
 
 
 def add_user_precious_metals_by_name(session: Session, name, quantity, buying_price):
@@ -44,12 +35,7 @@ def delete_user_precious_metals(session: Session, user_precious_metal_id):
     user_precious_metal_id is the id of the line for the given user,
     """
     url = f"{API_ROOT}/users/me/precious_metals/{user_precious_metal_id}"
-    x = session.delete(url)
-    logging.debug(x.status_code)
-    # TODO no json return yet... maybe one day ?
-    # logging.debug(x.text)
-    # logging.debug(json.dumps(x.json(), indent=4))
-    return x.status_code
+    return request(session, "DELETE", url).status_code
 
 
 # TODO update, apparently it's possible to update not only quantity and price,

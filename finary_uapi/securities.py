@@ -2,6 +2,7 @@ import json
 import logging
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request_json
 from fuzzywuzzy import fuzz
 
 
@@ -10,17 +11,7 @@ def get_securities(session: Session, query):
     params = {}
     if query:
         params["query"] = query
-
-    x = session.get(url, params=params)
-    if x.status_code in (200, 304):
-        logging.debug(json.dumps(x.json(), indent=4))
-        result = x.json()
-    else:
-        logging.warning(
-            f"Error searching for [{query}]. Status code = [{x.status_code}]"
-        )
-        result = {"result": []}
-    return result
+    return request_json(session, "GET", url, params=params)
 
 
 def guess_security(session: Session, security):

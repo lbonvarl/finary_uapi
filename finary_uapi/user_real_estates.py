@@ -1,9 +1,7 @@
 from ._types import Session
 from .constants import API_ROOT
-from .utils import get_and_print
+from .utils import get_and_print, request, send_json
 from .real_estates import get_real_estates_placeid
-import json
-import logging
 from typing import Dict, Union
 from .user_me import get_display_currency_code, update_display_currency_by_code
 
@@ -86,12 +84,7 @@ def add_user_real_estates(
         data["yearly_taxes"] = int(yearly_taxes)
         data["rental_period"] = rental_period
         data["rental_type"] = rental_type
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.post(url, data=data_json, headers=headers)
-    return x.json()
+    return send_json(session, "POST", url, data)
 
 
 def update_user_real_estates(
@@ -131,12 +124,7 @@ def update_user_real_estates(
     data["id"] = asset_id
     if category == "rent":
         data["monthly_rent"] = float(monthly_rent)
-    data_json = json.dumps(data)
-    headers = {}
-    headers["Content-Length"] = str(len(data_json))
-    headers["Content-Type"] = "application/json"
-    x = session.put(url, data=data_json, headers=headers)
-    return x.json()
+    return send_json(session, "PUT", url, data)
 
 
 def delete_user_real_estates(session: Session, asset_id):
@@ -144,9 +132,7 @@ def delete_user_real_estates(session: Session, asset_id):
     `asset_id` is the id of the asset for this user, as provided by GET
     """
     url = f"{API_ROOT}/users/me/real_estates/{asset_id}"
-    x = session.delete(url)
-    logging.debug(x.status_code)
-    return x.status_code
+    return request(session, "DELETE", url).status_code
 
 
 # convenience functions

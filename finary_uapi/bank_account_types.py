@@ -1,10 +1,11 @@
-import json
-import logging
+from typing import Any
+
 from ._types import Session
 from .constants import API_ROOT
+from .utils import request_json
 
 
-def get_bank_account_types(session: Session, type: str):
+def get_bank_account_types(session: Session, type: str) -> Any:
     """
     type = 'invest' (securities) or 'cash' (bank_accounts)
     """
@@ -12,9 +13,7 @@ def get_bank_account_types(session: Session, type: str):
     params = {}
     if type:
         params["type"] = type
-    x = session.get(url, params=params)
-    logging.debug(json.dumps(x.json(), indent=4))
-    return x.json()
+    return request_json(session, "GET", url, params=params)
 
 
 # utils functions
