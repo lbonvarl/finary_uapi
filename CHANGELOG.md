@@ -25,6 +25,19 @@
 - Added a `finary_uapi` console command.
 - Moved the contributing guide to the repository root so the wheel no longer
   ships it, and removed the unused `pdoc3` and `pydocstyle` dev dependencies.
+- Updated `black` and `pygments` to releases without known vulnerabilities.
+
+### Continuous integration
+
+- Pushing a `v<version>` tag publishes the fork's GitHub release after the tests
+  pass and the tag matches the package version.
+- CI checks the lockfile, builds and installs the wheel, runs the quality
+  checks on Python 3.10 and 3.15, and keeps the coverage report. A weekly job
+  audits dependencies for known vulnerabilities.
+- Workflows pin actions to commit hashes and use read-only tokens by default.
+  Dependabot runs weekly, groups updates and also covers GitHub Actions.
+- Tests check that the README examples match the CLI grammar and that the
+  version is the same in the package metadata, README and changelog.
 
 ### Fixes
 

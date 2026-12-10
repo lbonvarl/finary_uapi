@@ -35,12 +35,19 @@ To build the wheel and source distribution locally, run `poetry build`.
 
 ## Release checklist
 
-Update the version in the package metadata, module, and README. Add a changelog
-entry that distinguishes offline coverage from live API checks. Run the full
-test matrix and the code quality checks before tagging.
+1. Set the new version in `pyproject.toml`, `finary_uapi/__init__.py` and the
+   README install URL. Move the `Unreleased` changelog entries under a
+   `## <version>` heading, and state which checks were offline and which were
+   live API checks. `tests/test_docs.py` fails until these agree.
+2. Merge the release commit to `main` once the tests and code checks pass.
+3. Push a `v<version>` tag for that commit.
 
-Build the wheel and source archive with `poetry build`. Install the wheel
-into a clean environment and check that `python -m finary_uapi --help` works.
-Publish the matching `v<version>` tag and both archives on the fork's
-[GitHub Releases](https://github.com/lbonvarl/finary_uapi/releases). PyPI
-publication is reserved for the upstream repository.
+The tag starts the GitHub release workflow. It reruns the test matrix and code
+checks, confirms that the tag matches the package version, and checks that the
+built wheel installs and runs. It then publishes the wheel and source archive
+on the fork's [GitHub Releases](https://github.com/lbonvarl/finary_uapi/releases)
+with that version's changelog notes. PyPI publication is reserved for the
+upstream repository.
+
+A weekly workflow audits the locked dependencies for known vulnerabilities, and
+Dependabot proposes dependency and action updates once a week.

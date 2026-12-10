@@ -1,12 +1,32 @@
 version: 2
 updates:
-  # Python requirements
   - package-ecosystem: pip
     directory: /
     schedule:
-      interval: daily
+      interval: weekly
+    # Wait a week before proposing a new release, to sidestep compromised uploads.
+    cooldown:
+      default-days: 7
     assignees:
-      - lasconic
+      - lbonvarl
     labels:
       - dependencies
-    open-pull-requests-limit: 24
+    open-pull-requests-limit: 10
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    # Wait a week before proposing a new release, to sidestep compromised uploads.
+    cooldown:
+      default-days: 7
+    assignees:
+      - lbonvarl
+    labels:
+      - dependencies
+    groups:
+      github-actions:
+        patterns: ["*"]

@@ -1,20 +1,37 @@
 name: Code quality
 
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Type stubs can differ by Python version, so check the oldest and newest.
+        python-version: ["3.10", "3.15"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.10"
-
+          persist-credentials: false
+      - name: Install Poetry
+        run: pipx install poetry==2.5.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: poetry
       - name: Install dependencies
-        run: |
-          python -m pip install poetry==2.5.3
-          poetry install --no-interaction
-
+        run: poetry install --no-interaction
       - name: Code checks
         run: poetry run ./check.sh

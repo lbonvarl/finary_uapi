@@ -1,0 +1,30 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Poetry
+        run: pipx install poetry==2.5.3
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      # All groups, so vulnerable test and lint tools are reported too. The
+      # project itself is left out because pip-audit cannot audit editable installs.
+      - name: Install the locked dependencies
+        run: poetry install --no-root --no-interaction
+      - name: Audit installed packages for known vulnerabilities
+        run: |
+          site_packages="$(poetry run python -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')"
+          pipx run pip-audit==2.10.1 --path "$site_packages" --strict
