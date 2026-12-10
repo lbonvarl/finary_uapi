@@ -158,7 +158,7 @@ def test_cli_without_session_explains_signin(tmp_path: Path) -> None:
     assert result.returncode == 1
     assert result.stdout == ""
     assert "Traceback" not in result.stderr
-    assert "\nError: No saved session: jwt.json is missing" in "\n" + result.stderr
+    assert result.stderr.startswith("Error: No saved session: jwt.json is missing")
     assert "Run `python -m finary_uapi signin`" in result.stderr
 
 

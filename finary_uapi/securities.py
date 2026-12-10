@@ -3,7 +3,7 @@ import logging
 from ._types import Session
 from .constants import API_ROOT
 from .utils import request_json
-from fuzzywuzzy import fuzz
+from rapidfuzz import fuzz
 
 
 def get_securities(session: Session, query):
