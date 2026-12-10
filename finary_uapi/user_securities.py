@@ -1,6 +1,8 @@
 import logging
 from decimal import Decimal, InvalidOperation
-from ._types import Session
+from typing import Any
+
+from ._types import JSON, Amount, ItemId, Session
 from .constants import API_ROOT
 from .utils import request, request_json, send_json
 from .securities import get_securities, guess_security
@@ -10,20 +12,20 @@ from .user_holdings_accounts import (
 )
 
 
-def get_user_securities(session: Session):
+def get_user_securities(session: Session) -> JSON:
     url = f"{API_ROOT}/users/me/securities"
     return request_json(session, "GET", url)
 
 
 def add_user_security(
     session: Session,
-    holdings_account_id,
-    correlation_id,
-    quantity,
-    buying_price,
-):
+    holdings_account_id: ItemId,
+    correlation_id: ItemId,
+    quantity: Amount,
+    buying_price: Amount,
+) -> JSON:
     url = f"{API_ROOT}/users/me/securities"
-    data = {}
+    data: dict[str, Any] = {}
     data["holdings_account"] = {"id": holdings_account_id}
     data["buying_price"] = buying_price
     data["correlation_id"] = correlation_id
@@ -32,10 +34,14 @@ def add_user_security(
 
 
 def update_user_security(
-    session: Session, security, quantity, buying_price, account_id
-):
+    session: Session,
+    security: dict[str, Any],
+    quantity: Amount,
+    buying_price: Amount,
+    account_id: ItemId,
+) -> JSON:
     url = f"{API_ROOT}/users/me/securities/{security['id']}"
-    data = {}
+    data: dict[str, Any] = {}
     # data["bank_account_type"] = {id:""}
     data["quantity"] = quantity
     data["buying_price"] = buying_price
@@ -44,7 +50,7 @@ def update_user_security(
     return send_json(session, "PUT", url, data)
 
 
-def delete_user_security(session: Session, security_id):
+def delete_user_security(session: Session, security_id: ItemId) -> int:
     """
     `security_id` is the id of the asset for this user, as provided by GET
     """
@@ -56,8 +62,12 @@ def delete_user_security(session: Session, security_id):
 
 
 def add_user_security_by_symbol(
-    session: Session, symbol, holdings_account_id, quantity, buying_price
-):
+    session: Session,
+    symbol: str,
+    holdings_account_id: ItemId,
+    quantity: Amount,
+    buying_price: Amount,
+) -> JSON:
     securities = get_securities(session, symbol)
     if securities["result"]:
         correlation_id = securities["result"][0]["correlation_id"]
@@ -74,8 +84,12 @@ def add_user_security_by_symbol(
 
 
 def add_user_security_by_symbol_to_account(
-    session: Session, symbol, account_name, quantity, buying_price
-):
+    session: Session,
+    symbol: str,
+    account_name: str,
+    quantity: Amount,
+    buying_price: Amount,
+) -> JSON:
     """ """
     holdings_account_id = ""
     if account := get_holdings_account_per_name_or_id(session, account_name):
@@ -89,8 +103,12 @@ def add_user_security_by_symbol_to_account(
 
 
 def add_user_security_to_account(
-    session: Session, security, account_name, quantity, buying_price
-):
+    session: Session,
+    security: dict[str, Any],
+    account_name: str,
+    quantity: Amount,
+    buying_price: Amount,
+) -> JSON:
     """
     security is a json object as returned by get
     """
@@ -121,11 +139,11 @@ def _same_amount(imported: object, existing: object) -> bool:
 def add_imported_securities_to_account(
     session: Session,
     account_name_id: str,
-    to_be_imported,
-    edit=False,
-    delete=False,
-    dry_run=False,
-):
+    to_be_imported: list[dict[str, Any]],
+    edit: bool = False,
+    delete: bool = False,
+    dry_run: bool = False,
+) -> None:
     """
     `account_name_id` is a name or an id
     `to_be_imported` in array of dict as defined in the import folder for stocks

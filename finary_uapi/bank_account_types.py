@@ -1,6 +1,6 @@
 from typing import Any
 
-from ._types import Session
+from ._types import JSON, Session
 from .constants import API_ROOT
 from .utils import request_json
 
@@ -17,7 +17,7 @@ def get_bank_account_types(session: Session, type: str) -> Any:
 
 
 # utils functions
-def get_bank_account_type_per_name(session: Session, type: str, name: str):
+def get_bank_account_type_per_name(session: Session, type: str, name: str) -> JSON:
     accounts = get_bank_account_types(session, type)
     for a in accounts["result"]:
         if a["display_name"] == name:

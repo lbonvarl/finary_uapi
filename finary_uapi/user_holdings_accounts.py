@@ -1,6 +1,6 @@
 import logging
 from typing import Any, Dict
-from ._types import Session
+from ._types import JSON, Amount, Session
 
 from .constants import API_ROOT
 from .institutions import get_institutions
@@ -17,8 +17,8 @@ def add_holdings_account(
     currency: str = "USD",
     bank_account_type: dict[str, Any] | None = None,
     institution: dict[str, Any] | None = None,
-    balance=None,
-):
+    balance: Amount | None = None,
+) -> JSON:
     """
     type can be "crypto", "stocks", "crowdlending"
     #TODO currency code seems to be an old API, maybe replace by currency_id
@@ -38,7 +38,7 @@ def add_holdings_account(
     return send_json(session, "POST", url, data)
 
 
-def get_holdings_accounts(session: Session, type: str = ""):
+def get_holdings_accounts(session: Session, type: str = "") -> JSON:
     """
     type can be "crypto", "stocks", "crowdlending" or empty for all accounts
     """
@@ -49,7 +49,7 @@ def get_holdings_accounts(session: Session, type: str = ""):
     return request_json(session, "GET", url, params=params)
 
 
-def delete_holdings_account(session: Session, account_id: str):
+def delete_holdings_account(session: Session, account_id: str) -> JSON:
     """
     account_id is the alphanumeric id of the account, as provided by GET
     """
@@ -57,12 +57,14 @@ def delete_holdings_account(session: Session, account_id: str):
     return request_json(session, "DELETE", url)
 
 
-def update_holdings_account(session: Session, account_id: str, name: str, balance=None):
+def update_holdings_account(
+    session: Session, account_id: str, name: str, balance: Amount | None = None
+) -> JSON:
     """
     account_id is the alphanumeric id of the account, as provided by GET
     """
     url = f"{holdings_accounts_url}/{account_id}"
-    data = {}
+    data: Dict[str, Any] = {}
     data["name"] = name
     if balance is not None:
         data["balance"] = balance
@@ -70,7 +72,9 @@ def update_holdings_account(session: Session, account_id: str, name: str, balanc
 
 
 # convenience functions
-def get_holdings_account_per_name_or_id(session: Session, name: str, type: str = ""):
+def get_holdings_account_per_name_or_id(
+    session: Session, name: str, type: str = ""
+) -> JSON:
     accounts = get_holdings_accounts(session, type)
     for a in accounts["result"]:
         if a["name"] == name or a["id"] == name:
@@ -83,8 +87,8 @@ def add_checking_saving_account(
     account_name: str,
     institution_name: str,
     account_type: str,
-    balance: float,
-):
+    balance: Amount,
+) -> JSON:
     # TODO currency
     institutions = get_institutions(session, institution_name)
     if not institutions or not institutions.get("result"):

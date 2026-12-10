@@ -1,12 +1,14 @@
 import json
 import logging
-from ._types import Session
+from typing import Any
+
+from ._types import JSON, Session
 from .constants import API_ROOT
 from .utils import request_json
 from rapidfuzz import fuzz
 
 
-def get_securities(session: Session, query):
+def get_securities(session: Session, query: str) -> JSON:
     url = f"{API_ROOT}/securities/autocomplete"
     params = {}
     if query:
@@ -14,7 +16,7 @@ def get_securities(session: Session, query):
     return request_json(session, "GET", url, params=params)
 
 
-def guess_security(session: Session, security):
+def guess_security(session: Session, security: dict[str, Any]) -> JSON:
     ratio_cut = 45
     result = get_securities(session, security["isin_code"])
     finary_security = {}

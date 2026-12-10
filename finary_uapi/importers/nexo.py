@@ -23,7 +23,7 @@ def add_quantity(
             )
 
 
-def import_nexo_csv(filename: str, diff_stacked: bool = False):
+def import_nexo_csv(filename: str, diff_stacked: bool = False) -> CryptoLines:
     with open(filename, encoding="utf-8-sig", newline="") as source:
         reader = csv.reader(source)
         next(reader, None)

@@ -1,6 +1,6 @@
 from typing import Any
 
-from ._types import Session
+from ._types import JSON, Session
 from .constants import API_ROOT
 from .utils import request_json
 
@@ -21,7 +21,7 @@ def get_currencies(session: Session, type: str, query: str) -> Any:
 # utils functions
 
 
-def get_currency_by_code(session: Session, type: str, code: str):
+def get_currency_by_code(session: Session, type: str, code: str) -> JSON:
     """
     type = 'crypto' or 'fiat'
     """
@@ -35,9 +35,9 @@ def get_currency_by_code(session: Session, type: str, code: str):
     return {}
 
 
-def get_cryptocurrency_by_code(session: Session, code: str):
+def get_cryptocurrency_by_code(session: Session, code: str) -> JSON:
     return get_currency_by_code(session, "crypto", code)
 
 
-def get_fiatcurrency_by_code(session: Session, code: str):
+def get_fiatcurrency_by_code(session: Session, code: str) -> JSON:
     return get_currency_by_code(session, "fiat", code)

@@ -1,11 +1,11 @@
-from ._types import Session
+from ._types import JSON, Session
 from .utils import get_and_print_autocomplete, get_and_print_most_popular
 from .constants import API_ROOT
 
 scpis_url = f"{API_ROOT}/scpis"
 
 
-def get_scpis(session: Session, query: str):
+def get_scpis(session: Session, query: str) -> JSON:
     """
     This function will get a list of scpis to be added,
     and not the user scpis, see user_scpis for the scpis owned by the user
@@ -13,7 +13,7 @@ def get_scpis(session: Session, query: str):
     return get_and_print_autocomplete(session, scpis_url, query)
 
 
-def get_most_popular_watches(session: Session, country: str, limit: int):
+def get_most_popular_watches(session: Session, country: str, limit: int) -> JSON:
     """
     This function will get a list of `limit` popular scpis for a given country,
     a user watch can be added as a generic asset

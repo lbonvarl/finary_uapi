@@ -1,4 +1,4 @@
-from ._types import Session
+from ._types import JSON, Session
 
 from .constants import API_ROOT
 from .errors import FinaryError
@@ -7,7 +7,7 @@ from .utils import get_and_print, request_json
 portfolio_api = f"{API_ROOT}/users/me/portfolio"
 
 
-def get_portfolio(session: Session, portfolio_type: str):
+def get_portfolio(session: Session, portfolio_type: str) -> JSON:
     """
     portfolio_type is "investments", "cryptos", "crowdlendings"
     """
@@ -15,27 +15,27 @@ def get_portfolio(session: Session, portfolio_type: str):
     return get_and_print(session, url)
 
 
-def get_portfolio_crowdlendings(session: Session):
+def get_portfolio_crowdlendings(session: Session) -> JSON:
     return get_portfolio(session, "crowdlendings")
 
 
-def get_portfolio_crowdlendings_distribution(session: Session):
+def get_portfolio_crowdlendings_distribution(session: Session) -> JSON:
     return get_portfolio_distribution(session, "crowdlendings", "account")
 
 
-def get_portfolio_cryptos(session: Session):
+def get_portfolio_cryptos(session: Session) -> JSON:
     return get_portfolio(session, "cryptos")
 
 
-def get_portfolio_cryptos_distribution(session: Session):
+def get_portfolio_cryptos_distribution(session: Session) -> JSON:
     return get_portfolio_distribution(session, "cryptos", "crypto")
 
 
-def get_portfolio_investments(session: Session):
+def get_portfolio_investments(session: Session) -> JSON:
     return get_portfolio(session, "investments")
 
 
-def get_portfolio_timeseries(session: Session, period: str, type: str):
+def get_portfolio_timeseries(session: Session, period: str, type: str) -> JSON:
     """
     `period` can be "all", "1w", "1m", "ytd", "1y". If not specified, Finary will use "all"
     `type` can be "gross", "net", "finary" (aka financial)
@@ -49,7 +49,9 @@ def get_portfolio_timeseries(session: Session, period: str, type: str):
     return request_json(session, "GET", url, params=params)
 
 
-def get_portfolio_distribution(session: Session, portfolio_type: str, type: str):
+def get_portfolio_distribution(
+    session: Session, portfolio_type: str, type: str
+) -> JSON:
     """
     `portfolio_type` is "investments", "cryptos" or "crowdlendings"
     `type` is "crypto" or "stock" or "sector" or "account" (all ?)
@@ -61,7 +63,7 @@ def get_portfolio_distribution(session: Session, portfolio_type: str, type: str)
     return request_json(session, "GET", url, params=params)
 
 
-def get_portfolio_investments_dividends(session: Session):
+def get_portfolio_investments_dividends(session: Session) -> JSON:
     portfolio_type = "investments"
     url = f"{portfolio_api}/{portfolio_type}/dividends"
     return get_and_print(session, url)
@@ -78,7 +80,7 @@ def get_portfolio_transactions(
     start_date: str = "",
     end_date: str = "",
     marked: str = "",
-):
+) -> JSON:
     """
     `portfolio_type` is  "investments", "checking_accounts", "credit_accounts"
     `start_date` and `end_date` should be in YYYY-MM-DD format
@@ -125,7 +127,7 @@ def get_portfolio_checking_accounts_transactions(
     start_date: str = "",
     end_date: str = "",
     marked: str = "",
-):
+) -> JSON:
     portfolio_type = "checking_accounts"
     return get_portfolio_transactions(
         session,
@@ -151,7 +153,7 @@ def get_portfolio_credit_accounts_transactions(
     start_date: str = "",
     end_date: str = "",
     marked: str = "",
-):
+) -> JSON:
     portfolio_type = "credit_accounts"
     return get_portfolio_transactions(
         session,
@@ -177,7 +179,7 @@ def get_portfolio_investments_transactions(
     start_date: str = "",
     end_date: str = "",
     marked: str = "",
-):
+) -> JSON:
     portfolio_type = "investments"
     return get_portfolio_transactions(
         session,
@@ -203,7 +205,7 @@ def get_portfolio_unpaged_transactions(
     start_date: str = "",
     end_date: str = "",
     marked: str = "",
-):
+) -> JSON:
     """Aggregate every transaction page.
 
     An HTTP error on any page raises `FinaryAPIError`, so a partial list is

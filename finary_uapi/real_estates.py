@@ -1,9 +1,9 @@
-from ._types import Session
+from ._types import JSON, Session
 from .constants import API_ROOT
 from .utils import request_json
 
 
-def get_real_estates_placeid(session: Session, search_str: str):
+def get_real_estates_placeid(session: Session, search_str: str) -> JSON:
     data = request_json(
         session,
         "GET",

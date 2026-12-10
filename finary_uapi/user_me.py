@@ -1,4 +1,4 @@
-from ._types import Session
+from ._types import JSON, Session
 from typing import Any
 
 from .utils import get_and_print, send_json
@@ -42,14 +42,14 @@ def get_family_org_id(session: Session) -> str | None:
 # convenience functions
 
 
-def get_display_currency_code(session: Session):
+def get_display_currency_code(session: Session) -> JSON:
     display_currency_code = get_user_me(session)
     return display_currency_code["result"]["ui_configuration"]["display_currency"][
         "code"
     ]
 
 
-def update_display_currency_by_code(session: Session, code: str):
+def update_display_currency_by_code(session: Session, code: str) -> JSON:
     """
     code = ISO 4217 three-letter code
     Currently limited by Finary to "EUR", "USD", "SGD", "CHF", "GBP",or "CAD"

@@ -1,4 +1,6 @@
-from ._types import Session
+from typing import Any
+
+from ._types import JSON, Amount, ItemId, Session
 
 from .utils import get_and_print, request, send_json
 from .constants import API_ROOT
@@ -6,18 +8,23 @@ from .constants import API_ROOT
 GENERIC_ASSET_ROOT = f"{API_ROOT}/users/me/generic_assets"
 
 
-def get_user_generic_assets(session: Session):
+def get_user_generic_assets(session: Session) -> JSON:
     return get_and_print(session, GENERIC_ASSET_ROOT)
 
 
 def add_user_generic_asset(
-    session: Session, name, category, quantity, buying_price, current_price
-):
+    session: Session,
+    name: str,
+    category: str,
+    quantity: Amount,
+    buying_price: Amount,
+    current_price: Amount,
+) -> JSON:
     """
     category must be a string as returned by generic_assets_categories
     """
     url = GENERIC_ASSET_ROOT
-    data = {}
+    data: dict[str, Any] = {}
     data["name"] = name
     data["category"] = category
     data["quantity"] = quantity
@@ -28,15 +35,15 @@ def add_user_generic_asset(
 
 def update_user_generic_asset(
     session: Session,
-    asset_id,
-    name,
-    category,
-    quantity,
-    buying_price,
-    current_price,
-):
+    asset_id: ItemId,
+    name: str,
+    category: str,
+    quantity: Amount,
+    buying_price: Amount,
+    current_price: Amount,
+) -> JSON:
     url = f"{GENERIC_ASSET_ROOT}/{asset_id}"
-    data = {}
+    data: dict[str, Any] = {}
     data["name"] = name
     data["category"] = category
     data["quantity"] = quantity
@@ -46,7 +53,7 @@ def update_user_generic_asset(
     return send_json(session, "PUT", url, data)
 
 
-def delete_user_generic_asset(session: Session, asset_id):
+def delete_user_generic_asset(session: Session, asset_id: ItemId) -> int:
     """
     `asset_id` is the id of the asset for this user, as provided by GET
     """

@@ -1,6 +1,6 @@
 import logging
-from typing import Dict, Union
-from ._types import Session
+from typing import Any, Dict, Union
+from ._types import JSON, Amount, ItemId, Session
 from .constants import API_ROOT
 from .utils import request, request_json, send_json
 from .user_holdings_accounts import (
@@ -11,17 +11,17 @@ from .user_holdings_accounts import (
 CROWDLENDINGS_URL = f"{API_ROOT}/users/me/crowdlendings"
 
 
-def get_user_crowdlendings(session: Session):
+def get_user_crowdlendings(session: Session) -> JSON:
     return request_json(session, "GET", CROWDLENDINGS_URL)
 
 
-def update_user_crowdlending(session: Session, crowdlending):
+def update_user_crowdlending(session: Session, crowdlending: dict[str, Any]) -> JSON:
     crowdlending_id = crowdlending["id"]
     url = f"{CROWDLENDINGS_URL}/{crowdlending_id}"
     return send_json(session, "PUT", url, crowdlending)
 
 
-def delete_user_crowdlending(session: Session, crowdlending_id):
+def delete_user_crowdlending(session: Session, crowdlending_id: ItemId) -> int:
     """
     crowdlending_id is the numerical id of the crowdlending for this user, as provided by GET
     """
@@ -32,14 +32,14 @@ def delete_user_crowdlending(session: Session, crowdlending_id):
 def add_user_crowdlending(
     session: Session,
     account_id: str,
-    annual_yield: float,
+    annual_yield: Amount,
     currency_code: str,
-    current_price: float,
-    initial_investment: float,
-    month_duration: int,
+    current_price: Amount,
+    initial_investment: Amount,
+    month_duration: int | str,
     name: str,
     start_date: str,
-):
+) -> JSON:
     """
     `start_date` is of format "%a %b %d %Y %H:%M:%S GMT%z (%Z)"
     Tue Dec 26 2023 01:00:00 GMT+0100 (heure normale d’Europe centrale)
@@ -62,14 +62,14 @@ def add_user_crowdlending(
 def add_user_crowdlending_to_account(
     session: Session,
     account_name: str,
-    annual_yield: float,
+    annual_yield: Amount,
     currency_code: str,
-    current_price: float,
-    initial_investment: float,
-    month_duration: int,
+    current_price: Amount,
+    initial_investment: Amount,
+    month_duration: int | str,
     name: str,
     start_date: str,
-):
+) -> JSON:
     """
     `account_name` is the name of the account. If it doesn't exist, it will be created
     `start_date` format is YYYY-MM-DD (2023-12-24)
@@ -96,7 +96,7 @@ def add_user_crowdlending_to_account(
     )
 
 
-def check_if_present(crowdlendings, line):
+def check_if_present(crowdlendings: dict[str, Any], line: dict[str, Any]) -> JSON:
     result = {}
     for project in crowdlendings["result"]:
         if (
@@ -108,11 +108,13 @@ def check_if_present(crowdlendings, line):
     return result
 
 
-def add_imported_user_crowdlendings(session: Session, to_be_imported, dry_run, clean):
+def add_imported_user_crowdlendings(
+    session: Session, to_be_imported: list[dict[str, Any]], dry_run: bool, clean: bool
+) -> None:
     crowdlendings = get_user_crowdlendings(session)
 
     for line in to_be_imported:
-        if project := check_if_present(crowdlendings, line):  # type: ignore[no-untyped-call]
+        if project := check_if_present(crowdlendings, line):
             if float(project["current_price"]) != float(line["current_price"]):
                 if dry_run:
                     logging.info(
