@@ -32,6 +32,10 @@ packages = [{include = "finary_uapi"}]
 [tool.poetry.group.test.dependencies]
 pytest = "9.2.0"
 pytest-cov = "7.1.0"
+hypothesis = [
+    {version = "6.168.5", python = ">=3.10,<3.11"},
+    {version = "6.170.40", python = ">=3.11,<4"},
+]
 coverage = [
     {version = "7.11.3", python = ">=3.10,<3.11", extras = ["toml"]},
     {version = "7.18.0", python = ">=3.11,<4", extras = ["toml"]},
