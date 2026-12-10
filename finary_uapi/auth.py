@@ -5,7 +5,13 @@ import os
 from typing import Any
 
 from ._types import Session
-from .constants import APP_ROOT, CLERK_ROOT, COOKIE_FILENAME, JWT_FILENAME
+from .constants import (
+    APP_ROOT,
+    CLERK_ROOT,
+    COOKIE_FILENAME,
+    IMPERSONATE,
+    JWT_FILENAME,
+)
 from .errors import SessionNotFoundError
 
 PRIVATE_MODE = 0o600
@@ -54,7 +60,7 @@ def prepare_session() -> Session:
 
     tokens_url = f"{CLERK_ROOT}/v1/client/sessions/{session_id}/tokens"
     headers = {"Origin": f"{APP_ROOT}", "Referer": f"{APP_ROOT}"}
-    x = s.post(tokens_url, headers=headers)
+    x = s.post(tokens_url, headers=headers, impersonate=IMPERSONATE)
     if x.status_code == 200:
         session_token = x.json()["jwt"]
         data = {"session_token": session_token, "session_id": session_id}
@@ -68,6 +74,6 @@ def prepare_session() -> Session:
 
     s.cookies = saved_cookie
     s.headers.update({"authorization": f"Bearer {session_token}"})
-    s.impersonate = "chrome110"
+    s.impersonate = IMPERSONATE
 
     return s

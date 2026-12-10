@@ -14,6 +14,7 @@ from .constants import (
     CLERK_ROOT,
     COOKIE_FILENAME,
     CREDENTIAL_FILE,
+    IMPERSONATE,
     JWT_FILENAME,
 )
 from .errors import SignInError, describe_payload
@@ -68,7 +69,7 @@ def signin(otp_code: str = "") -> Any:
         session.cookies = cookie_jar_file
         logging.debug(f"Signing in with {credentials['identifier']}")
         x = session.post(
-            signin_url, data=credentials, headers=headers, impersonate="chrome110"
+            signin_url, data=credentials, headers=headers, impersonate=IMPERSONATE
         )
         xjson = _read_signin_response(x)
         if xjson["response"]["status"] == "needs_second_factor":
@@ -82,7 +83,7 @@ def signin(otp_code: str = "") -> Any:
             )
             data = {"strategy": "totp", "code": otp_code}
             x = session.post(
-                second_factor_url, data=data, headers=headers, impersonate="chrome110"
+                second_factor_url, data=data, headers=headers, impersonate=IMPERSONATE
             )
             xjson = _read_signin_response(x)
 

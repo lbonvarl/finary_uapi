@@ -130,6 +130,7 @@ def test_prepare_session_refresh_or_cached_token(
         method="POST",
         url=f"{CLERK_ROOT}/v1/client/sessions/test-session/tokens",
         headers={"Origin": APP_ROOT, "Referer": APP_ROOT},
+        impersonate="chrome110",
     )
     warnings = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
     if status == 200:

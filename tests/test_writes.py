@@ -5,7 +5,7 @@ import pytest
 
 from finary_uapi import user_real_estates
 from finary_uapi.constants import API_ROOT
-from finary_uapi.user_cryptos import delete_user_crypto
+from finary_uapi.user_cryptos import delete_user_crypto, update_user_crypto
 from finary_uapi.user_holdings_accounts import (
     add_checking_saving_account,
     delete_holdings_account,
@@ -101,3 +101,20 @@ def test_create_real_estate_restores_display_currency(
 
     assert set_currency.call_args_list == [call(session, "USD"), call(session, "EUR")]
     create_property.assert_called_once()
+
+
+def test_update_crypto_leaves_caller_holding_unchanged(
+    session, http: Mock, response
+) -> None:
+    holding = {"id": 7, "quantity": 1, "buying_price": 10, "crypto": {"code": "BTC"}}
+    original = json.loads(json.dumps(holding))
+    http.side_effect = [response({"result": {"id": 7}})]
+
+    update_user_crypto(session, holding, 2, 20)
+
+    assert holding == original
+    assert json.loads(http.call_args.kwargs["data"]) == {
+        **original,
+        "quantity": 2,
+        "buying_price": 20,
+    }

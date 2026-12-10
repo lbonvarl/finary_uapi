@@ -5,3 +5,6 @@ CLERK_ROOT = "https://clerk.finary.com"
 CREDENTIAL_FILE = "credentials.json"
 COOKIE_FILENAME = "localCookiesMozilla.txt"
 JWT_FILENAME = "jwt.json"
+
+# Browser fingerprint that curl_cffi presents to Finary and Clerk.
+IMPERSONATE = "chrome110"

@@ -42,11 +42,9 @@ def update_user_crypto(session: Session, crypto, quantity, buying_price):
     """
     crypto is a crypto dict as provided by GET
     """
-    crypto_id = crypto["id"]
-    crypto["quantity"] = quantity
-    crypto["buying_price"] = buying_price
-    url = f"{API_ROOT}/users/me/cryptos/{crypto_id}"
-    return send_json(session, "PUT", url, crypto)
+    url = f"{API_ROOT}/users/me/cryptos/{crypto['id']}"
+    data = {**crypto, "quantity": quantity, "buying_price": buying_price}
+    return send_json(session, "PUT", url, data)
 
 
 # convenience functions
