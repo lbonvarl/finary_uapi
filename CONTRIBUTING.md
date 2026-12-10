@@ -44,9 +44,10 @@ To build the wheel and source distribution locally, run `poetry build`.
 
 The tag starts the GitHub release workflow. It reruns the test matrix and code
 checks, confirms that the tag matches the package version, and checks that the
-built wheel installs and runs. It then publishes the wheel and source archive
-on the fork's [GitHub Releases](https://github.com/lbonvarl/finary_uapi/releases)
-with that version's changelog notes. PyPI publication is reserved for the
+built wheel installs and runs. It then publishes the wheel, the source
+archive and a `SHA256SUMS.txt` checksum file on the fork's
+[GitHub Releases](https://github.com/lbonvarl/finary_uapi/releases) with that
+version's changelog notes. PyPI publication is reserved for the
 upstream repository.
 
 A weekly workflow audits the locked dependencies for known vulnerabilities, and
