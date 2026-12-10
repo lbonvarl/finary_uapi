@@ -1,6 +1,6 @@
 [project]
 name = "finary-uapi"
-version = "0.3.0"
+version = "0.4.0"
 description = "Finary API client and command line tool to interact with your Finary account."
 authors = [{name = "lasconic", email = "lasconic@gmail.com"}]
 maintainers = [{name = "Loic Bonvarlet"}]

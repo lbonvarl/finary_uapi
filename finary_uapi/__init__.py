@@ -6,7 +6,7 @@ Originally maintained by lasconic. This fork is available at
 https://github.com/lbonvarl/finary_uapi.
 """
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 __author__ = "lasconic"
 __copyright__ = """
 Copyright (c) 2021-2022, lasconic

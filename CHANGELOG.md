@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 ### Features
 
@@ -67,6 +67,20 @@
   Dependabot runs weekly, groups updates and also covers GitHub Actions.
 - Tests check that the README examples match the CLI grammar and that the
   version is the same in the package metadata, README and changelog.
+
+### Verification
+
+- 522 offline tests passed on CPython 3.10 and 3.15 with 100% measured line
+  and branch coverage. Black, Flake8, and mypy passed. CI runs the full
+  CPython 3.10 to 3.15 matrix before publishing.
+- A December 2026 live check of the unofficial API passed 41 read cases and
+  3 error cases (missing session, invalid session, inaccessible organization).
+  The live write check created and read back one empty manual stocks account.
+  Other write paths were exercised with synthetic fixtures.
+- A live Gloom sync through the gloomberb-finary plugin returned the same
+  accounts, positions and security identities as finary_uapi 0.2.3.
+- The terminal sign-in prompt was checked in a pseudo-terminal with empty and
+  cancelled answers. A live sign-in with the prompt was not run.
 
 ## 0.3.0
 

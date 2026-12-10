@@ -13,7 +13,7 @@ provide wheels and source archives for the package. The test matrix covers
 CPython 3.10 through 3.15.
 
 ```sh
-python -m pip install "https://github.com/lbonvarl/finary_uapi/releases/download/v0.3.0/finary_uapi-0.3.0-py3-none-any.whl"
+python -m pip install "https://github.com/lbonvarl/finary_uapi/releases/download/v0.4.0/finary_uapi-0.4.0-py3-none-any.whl"
 python -m finary_uapi --help
 ```
 
