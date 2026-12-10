@@ -843,3 +843,22 @@ def test_console_script_runs_cli() -> None:
 
     (script,) = entry_points(group="console_scripts", name="finary_uapi")
     assert script.load() is cli.main
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["generic_assets", "delete", "object-1"],
+        ["real_estates", "delete", "object-1"],
+        ["precious_metals", "delete", "object-1"],
+        ["securities", "delete", "object-1"],
+        ["holdings_accounts", "delete", "object-1"],
+        ["crowdlendings", "delete", "object-1"],
+    ],
+)
+@pytest.mark.usefixtures("cli_session")
+def test_successful_deletes_print_nothing(args, http: Mock, response, capsys) -> None:
+    http.side_effect = [response(status=204)]
+
+    assert cli.main(args) == 0
+    assert capsys.readouterr().out == ""

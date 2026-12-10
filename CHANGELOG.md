@@ -16,6 +16,17 @@
 - `python -m finary_uapi signin` prints `{"status": "complete"}` instead of
   the full response, which contained session tokens.
 
+### Fixes
+
+- The CLI prints errors on stderr and exits with status 1, including failed
+  deletes, failed import writes and missing session files. An HTTP 401 adds a
+  hint that the session may have expired.
+- Sign-in and token refresh save `jwt.json` and the cookie file with mode
+  `0600`, tightening existing files. A failed token refresh logs a warning.
+- `update_user_crypto` no longer modifies the holding passed to it.
+- The session token refresh presents the same browser fingerprint as sign-in.
+- `crowdlendings delete` prints nothing on success, like the other deletes.
+
 ### Packaging
 
 - Replaced `fuzzywuzzy` (GPLv2) with `rapidfuzz` (MIT) for security matching
@@ -26,6 +37,13 @@
 - Moved the contributing guide to the repository root so the wheel no longer
   ships it, and removed the unused `pdoc3` and `pydocstyle` dev dependencies.
 - Updated `black` and `pygments` to releases without known vulnerabilities.
+
+### Documentation and internals
+
+- The README documents the write commands and their argument formats.
+- The CLI dispatches each command to its own handler instead of one long
+  conditional, and the package's functions declare their types.
+- Property-based tests cover the CSV readers and the crypto price averaging.
 
 ### Continuous integration
 
@@ -38,14 +56,6 @@
   Dependabot runs weekly, groups updates and also covers GitHub Actions.
 - Tests check that the README examples match the CLI grammar and that the
   version is the same in the package metadata, README and changelog.
-
-### Fixes
-
-- The CLI prints errors on stderr and exits with status 1, including failed
-  deletes, failed import writes and missing session files. An HTTP 401 adds a
-  hint that the session may have expired.
-- Sign-in and token refresh save `jwt.json` and the cookie file with mode
-  `0600`, tightening existing files. A failed token refresh logs a warning.
 
 ## 0.3.0
 

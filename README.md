@@ -94,6 +94,38 @@ with prepare_session() as session:
         print(error.status_code, error.payload)
 ```
 
+## Change your portfolio
+
+Write commands change your Finary data immediately. Use an account or object ID
+from the matching read command, such as `holdings_accounts` or `generic_assets`.
+
+```sh
+python -m finary_uapi holdings_accounts add stocks "My broker"
+python -m finary_uapi holdings_accounts add checking "Daily account" "BNP Paribas" "Compte courant" 1000
+python -m finary_uapi holdings_accounts update ACCOUNT_ID "Renamed account" 1200
+python -m finary_uapi cryptos add BTC 0.5 30000 ACCOUNT_ID
+python -m finary_uapi securities add FR0000120271 10 55.2 ACCOUNT_ID
+python -m finary_uapi crowdlendings add "My platform" "Project A" 8.5 24 1000 1000 EUR 2026-01-15
+python -m finary_uapi generic_assets add "Painting" art 1 2000 2500
+python -m finary_uapi precious_metals add "Napoléon 20 Francs" 2 400
+python -m finary_uapi real_estates add live_primary "10 rue de Rivoli, Paris" 500000 "Flat" 60 450000 apartment 100
+python -m finary_uapi real_estates add rent "1 place Bellecour, Lyon" 250000 "Studio" 25 200000 apartment 100 100 900 800 annual lmnp EUR
+python -m finary_uapi cryptos delete BTC ACCOUNT_ID
+```
+
+| Command | Notes |
+| --- | --- |
+| `holdings_accounts add` | Manual `stocks`, `crypto` and `crowdlending` accounts take a name. `checking` and `saving` accounts also take the bank name, which uses the first institution search match, the account type's display name and the balance. |
+| `cryptos`, `securities` | Quantities are units and prices are unit buying prices. The code uses the first search match: a crypto code such as `BTC`, or a security symbol or ISIN. `cryptos update` adds the holding when the account has none. |
+| `crowdlendings add` | Arguments are the account name, project name, annual yield in percent, duration in months, initial investment, current value, currency code and start date (`YYYY-MM-DD`). A missing account is created. |
+| `generic_assets` | The category must be one of the names listed by `generic_asset_categories`. |
+| `precious_metals add` | The name uses the first match from `precious_metals search`. |
+| `real_estates add` | The category is `live_primary`, `live_secondary`, `other` or `rent`. The building type is `house`, `building`, `apartment`, `land`, `commercial`, `parking_box` or `other`. Ownership is a percentage, so `100` means full ownership. Values, prices, surface, charges and taxes are whole numbers. The address uses the first place search match. |
+| `real_estates add rent` | After ownership, give monthly charges, monthly rent, yearly taxes, the rental period (`annual` or `seasonal`) and the rental type (`nue`, `lmnp` or `sci`). |
+| Real estate currency | The optional last argument is the property's currency: `EUR`, `USD`, `SGD`, `CHF`, `GBP` or `CAD`. Finary records new properties in your display currency, so the command switches it for the request and then restores it. |
+
+Delete commands print nothing when they succeed.
+
 ## Import holdings
 
 The generic importers read UTF-8 comma-separated files. Headers are optional.

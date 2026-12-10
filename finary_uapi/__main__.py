@@ -300,7 +300,8 @@ def _crowdlendings(session: Session, args: Args, org_id: str | None) -> Any:
             args["<start_date>"],
         )
     if args["delete"]:
-        return delete_user_crowdlending(session, args["<crowdlending_id>"])
+        delete_user_crowdlending(session, args["<crowdlending_id>"])
+        return None
     if args["distribution"]:
         return get_portfolio_crowdlendings_distribution(session)
     return get_portfolio_crowdlendings(session)
@@ -419,25 +420,32 @@ def _securities(session: Session, args: Args, org_id: str | None) -> Any:
 
 def _real_estates(session: Session, args: Args, org_id: str | None) -> Any:
     category = "rent" if args["rent"] else args["<category>"]
+    # Rental terms exist only in the rent forms; other categories keep the
+    # library defaults instead of passing docopt's None.
+    rent_fields = [
+        "<monthly_charges>",
+        "<monthly_rent>",
+        "<yearly_taxes>",
+        "<rental_period>",
+        "<rental_type>",
+    ]
     if args["add"]:
+        rental_terms = [args[field] for field in rent_fields] if args["rent"] else []
         return add_user_real_estates_with_currency(
             session,
             category,
             args["<address>"],
-            args["<currency_code>"],
+            args["<currency_code>"] or "",
             args["<user_estimated_value>"],
             args["<description>"],
             args["<surface>"],
             args["<buying_price>"],
             args["<building_type>"],
             args["<ownership_percentage>"],
-            args["<monthly_charges>"],
-            args["<monthly_rent>"],
-            args["<yearly_taxes>"],
-            args["<rental_period>"],
-            args["<rental_type>"],
+            *rental_terms,
         )
     if args["update"]:
+        rent = [args["<monthly_rent>"]] if args["rent"] else []
         return update_user_real_estates(
             session,
             category,
@@ -446,7 +454,7 @@ def _real_estates(session: Session, args: Args, org_id: str | None) -> Any:
             args["<description>"],
             args["<buying_price>"],
             args["<ownership_percentage>"],
-            args["<monthly_rent>"],
+            *rent,
         )
     if args["delete"]:
         delete_user_real_estates(session, args["<asset_id>"])
