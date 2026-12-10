@@ -122,8 +122,7 @@ def test_send_json_serializes_body(session, http: Mock, response) -> None:
     assert sent["method"] == "PUT"
     assert sent["url"] == URL
     assert json.loads(sent["data"]) == {"name": "é"}
-    # curl derives Content-Length from the encoded body, so non-ASCII text
-    # cannot produce a character count that differs from the byte count.
+    # curl derives Content-Length from the encoded body.
     assert sent["headers"] == {"Content-Type": "application/json"}
 
 

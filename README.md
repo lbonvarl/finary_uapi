@@ -35,7 +35,7 @@ In that directory, create `credentials.json` using the
 `FINARY_PASSWORD`. When both variables are set, they take precedence over the file.
 
 ```sh
-python -m finary_uapi signin >/dev/null
+python -m finary_uapi signin
 python -m finary_uapi me
 ```
 
@@ -45,8 +45,9 @@ code as the argument to `signin`. Sign-in creates `jwt.json` and
 the client can load the cookies and refresh the token. If the session expires,
 sign in again.
 
-Keep the credential and session files private. Sign-in output can contain
-session tokens, and `LOG_LEVEL=DEBUG` can include portfolio data.
+Sign-in prints only its status and saves the session files so that only your
+user can read them. Keep `credentials.json` private as well. `LOG_LEVEL=DEBUG`
+can include portfolio data.
 
 ## Read your portfolio
 
@@ -61,18 +62,30 @@ python -m finary_uapi timeseries all gross
 Run `python -m finary_uapi --help` for the full command list. `--org-id` accepts
 an organization ID from the `organizations` command, or `family` to resolve the
 family organization automatically. Transaction commands return one page by default.
-Use `--page=-1` to fetch every page with the same filters. If a later page returns
-an API error, the result contains that error so scripts can detect an incomplete read.
+Use `--page=-1` to fetch every page with the same filters. If any page fails, the
+command reports the error instead of printing a partial list.
+
+On success, commands print any result as JSON on stdout and exit with status 0.
+When Finary rejects a request or the session files are missing, the command
+prints the reason on stderr and exits with status 1. An HTTP 401 means the
+session has expired: sign in again. A failed import stops at the first rejected
+write and keeps the changes made before it.
 
 Python callers use the same session directory and pass a session to the endpoint
-function. The function returns the API's JSON response.
+function. The function returns the API's JSON response and raises
+`FinaryAPIError` when a request fails. All client errors derive from
+`FinaryError`, a `RuntimeError` subclass.
 
 ```python
 from finary_uapi.auth import prepare_session
+from finary_uapi.errors import FinaryAPIError
 from finary_uapi.user_portfolio import get_portfolio_investments
 
 with prepare_session() as session:
-    investments = get_portfolio_investments(session)
+    try:
+        investments = get_portfolio_investments(session)
+    except FinaryAPIError as error:
+        print(error.status_code, error.payload)
 ```
 
 ## Import holdings

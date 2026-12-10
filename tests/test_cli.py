@@ -8,6 +8,7 @@ import pytest
 
 from finary_uapi import __main__ as cli
 from finary_uapi.constants import API_ROOT
+from finary_uapi.errors import SignInError
 
 DATA = Path(__file__).parent / "data"
 
@@ -58,13 +59,103 @@ def test_cli_parses_arguments_without_signin(
         assert "Usage:" in str(error.value.code)
 
 
-def test_cli_signin_passes_mfa_code(monkeypatch, capsys) -> None:
-    signin = Mock(return_value={"response": {"status": "complete"}})
+def test_cli_signin_prints_status_without_tokens(monkeypatch, capsys) -> None:
+    signin = Mock(
+        return_value={
+            "response": {"status": "complete"},
+            "client": {"sessions": [{"last_active_token": {"jwt": "secret-jwt"}}]},
+        }
+    )
     monkeypatch.setattr(cli, "signin", signin)
 
     assert cli.main(["signin", "123456"]) == 0
     signin.assert_called_once_with("123456")
-    assert json.loads(capsys.readouterr().out) == {"response": {"status": "complete"}}
+    output = capsys.readouterr().out
+    assert json.loads(output) == {"status": "complete"}
+    assert "secret-jwt" not in output
+
+
+def test_cli_reports_signin_failure(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        cli, "signin", Mock(side_effect=SignInError("Login failed: Bad password"))
+    )
+
+    assert cli.main(["signin"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "Error: Login failed: Bad password\n"
+
+
+@pytest.mark.parametrize(
+    "status,hint",
+    [
+        (500, ""),
+        (401, "\nRun `python -m finary_uapi signin` to start a new session."),
+    ],
+)
+@pytest.mark.usefixtures("cli_session")
+def test_cli_reports_api_errors(status, hint, http: Mock, response, capsys) -> None:
+    http.side_effect = [response({"message": "Denied"}, status=status)]
+
+    assert cli.main(["me"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == (
+        f"Error: GET {API_ROOT}/users/me failed with HTTP {status}: Denied{hint}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["generic_assets", "delete", "object-1"],
+        ["real_estates", "delete", "object-1"],
+        ["precious_metals", "delete", "object-1"],
+        ["securities", "delete", "object-1"],
+        ["holdings_accounts", "delete", "object-1"],
+        ["crowdlendings", "delete", "object-1"],
+    ],
+)
+@pytest.mark.usefixtures("cli_session")
+def test_cli_reports_failed_deletes(args, http: Mock, response, capsys) -> None:
+    http.side_effect = [response({"message": "Not found"}, status=404)]
+
+    assert cli.main(args) == 1
+    assert "failed with HTTP 404: Not found" in capsys.readouterr().err
+
+
+@pytest.mark.usefixtures("cli_session")
+def test_cli_reports_partial_import(tmp_path, http: Mock, response, capsys) -> None:
+    filename = tmp_path / "cryptos.csv"
+    filename.write_text("BTC,1,100\nETH,2,50\n", encoding="utf-8")
+    http.side_effect = [
+        response({"result": [{"code": "BTC", "correlation_id": "btc"}]}),
+        response({"result": {"id": "holding-1"}}),
+        response({"result": [{"code": "ETH", "correlation_id": "eth"}]}),
+        response({"message": "Unavailable"}, status=503),
+    ]
+
+    assert cli.main(["import", "crypto_csv", str(filename), "--add=account-1"]) == 1
+    assert http.call_count == 4
+    assert capsys.readouterr().err.endswith(
+        "HTTP 503: Unavailable\n"
+        "The import stopped; changes made before this error were kept.\n"
+    )
+
+
+def test_cli_without_session_explains_signin(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "finary_uapi", "me"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert "Traceback" not in result.stderr
+    assert "\nError: No saved session: jwt.json is missing" in "\n" + result.stderr
+    assert "Run `python -m finary_uapi signin`" in result.stderr
 
 
 @pytest.mark.parametrize(

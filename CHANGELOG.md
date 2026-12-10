@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes
+
+- Endpoint functions raise `finary_uapi.errors.FinaryAPIError` when Finary
+  returns an HTTP error or a body that is not JSON. They previously returned
+  `{}`, `{"result": []}` or the error body. The error carries `status_code`,
+  `method`, `url` and the parsed `payload`. All client errors derive from
+  `FinaryError`, which subclasses `RuntimeError`.
+- All-page transaction reads (`page=-1`) raise instead of returning the error
+  body of the failing page.
+- `signin` raises `SignInError` when sign-in is rejected or does not complete,
+  instead of returning Clerk's response.
+- `python -m finary_uapi signin` prints `{"status": "complete"}` instead of
+  the full response, which contained session tokens.
+
+### Fixes
+
+- The CLI prints errors on stderr and exits with status 1, including failed
+  deletes, failed import writes and missing session files. An HTTP 401 adds a
+  hint to sign in again.
+- Sign-in and token refresh save `jwt.json` and the cookie file with mode
+  `0600`, tightening existing files. A failed token refresh logs a warning.
+
 ## 0.3.0
 
 ### Compatibility and tooling

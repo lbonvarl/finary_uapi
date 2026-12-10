@@ -4,11 +4,13 @@ import json
 import logging
 import os
 import sys
+from typing import Any
 
 from docopt import docopt
 
 from .auth import prepare_session
 from .crypto_chains import get_crypto_chains
+from .errors import FinaryAPIError, FinaryError
 from .currencies import get_currencies
 from .generic_asset_categories import get_generic_asset_categories
 from .user_holdings_accounts import (
@@ -177,13 +179,35 @@ Options:
 """  # noqa
 
 
+SIGNIN_HINT = "Run `python -m finary_uapi signin` to start a new session."
+IMPORT_STOPPED = "The import stopped; changes made before this error were kept."
+
+
 def main(argv: list[str] | None = None) -> int:
-    """Parse and run a command, using process arguments by default."""
+    """Parse and run a command, using process arguments by default.
+
+    Returns 0 on success and 1 when Finary rejects the command, printing the
+    reason to stderr.
+    """
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
     args = docopt(USAGE, argv=argv)
-    result = ""
+    try:
+        return _run(args)
+    except FinaryError as error:
+        print(f"Error: {error}", file=sys.stderr)
+        if isinstance(error, FinaryAPIError) and error.status_code == 401:
+            print(SIGNIN_HINT, file=sys.stderr)
+        if args["import"]:
+            print(IMPORT_STOPPED, file=sys.stderr)
+        return 1
+
+
+def _run(args: dict[str, Any]) -> int:
+    result: Any = ""
     if args["signin"]:
-        result = signin(args["MFA_CODE"])
+        # The response holds session tokens, so print only its status.
+        response = signin(args["MFA_CODE"])
+        result = {"status": response["response"]["status"]}
     else:
         session = prepare_session()
         org_id = args["--org-id"]
