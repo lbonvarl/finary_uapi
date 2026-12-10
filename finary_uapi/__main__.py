@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import sys
+from getpass import getpass
 from collections.abc import Callable
 from typing import Any
 
@@ -12,7 +13,7 @@ from docopt import docopt
 from ._types import Session
 from .auth import prepare_session
 from .crypto_chains import get_crypto_chains
-from .errors import FinaryAPIError, FinaryError
+from .errors import FinaryAPIError, FinaryError, SignInError
 from .currencies import get_currencies
 from .generic_asset_categories import get_generic_asset_categories
 from .user_holdings_accounts import (
@@ -54,7 +55,7 @@ from .user_real_estates import (
 from .user_scpis import get_user_scpis
 from .scpis import get_scpis
 from .securities import get_securities
-from .signin import signin
+from .signin import Credentials, load_credentials, signin
 from .user_startups import get_user_startups
 from .user_crowdlendings import (
     add_user_crowdlending_to_account,
@@ -211,12 +212,46 @@ Args = dict[str, Any]
 Handler = Callable[[Session, Args, str | None], Any]
 
 
+def _prompt(ask: Callable[[str], str], text: str) -> str:
+    try:
+        return ask(text)
+    except (EOFError, KeyboardInterrupt):
+        print(file=sys.stderr)  # End the unanswered prompt's line.
+        raise SignInError("Sign-in cancelled.") from None
+
+
+def _ask_credentials() -> Credentials:
+    email = _prompt(input, "Finary email: ").strip()
+    password = _prompt(getpass, "Finary password: ")
+    if not email or not password:
+        raise SignInError("An email and a password are required.")
+    return {"email": email, "password": password}
+
+
+def _ask_otp_code() -> str:
+    return _prompt(getpass, "2FA code: ")
+
+
+def _signin(mfa_code: str | None) -> int:
+    credentials = None
+    ask_otp_code = None
+    if sys.stdin.isatty():
+        # Ask in the terminal only for what is not already saved or given.
+        if load_credentials() is None:
+            credentials = _ask_credentials()
+        if not mfa_code:
+            ask_otp_code = _ask_otp_code
+    response = signin(
+        mfa_code or "", credentials=credentials, ask_otp_code=ask_otp_code
+    )
+    # The response holds session tokens, so print only its status.
+    _print_result({"status": response["response"]["status"]})
+    return 0
+
+
 def _run(args: Args) -> int:
     if args["signin"]:
-        # The response holds session tokens, so print only its status.
-        response = signin(args["MFA_CODE"])
-        _print_result({"status": response["response"]["status"]})
-        return 0
+        return _signin(args["MFA_CODE"])
 
     session = prepare_session()
     org_id = args["--org-id"]

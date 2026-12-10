@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Features
+
+- In a terminal, `signin` asks for the Finary email and password when neither
+  `FINARY_EMAIL` and `FINARY_PASSWORD` nor `credentials.json` provide them, and
+  for the authenticator code when Finary requires one and none was passed. The
+  password and code are read without echo. `signin()` accepts `credentials`
+  and an `ask_otp_code` callback, and `load_credentials()` returns the saved
+  login.
+
 ### Breaking changes
 
 - Endpoint functions raise `finary_uapi.errors.FinaryAPIError` when Finary
@@ -26,6 +35,8 @@
 - `update_user_crypto` no longer modifies the holding passed to it.
 - The session token refresh presents the same browser fingerprint as sign-in.
 - `crowdlendings delete` prints nothing on success, like the other deletes.
+- `signin` without credentials raises `SignInError` naming the options,
+  instead of an uncaught `FileNotFoundError` for `credentials.json`.
 
 ### Packaging
 

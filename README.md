@@ -34,24 +34,28 @@ mkdir -p ~/.config/finary_uapi
 cd ~/.config/finary_uapi
 ```
 
-In that directory, create `credentials.json` using the
-[template](credentials.json.tpl), or set both `FINARY_EMAIL` and
-`FINARY_PASSWORD`. When both variables are set, they take precedence over the file.
+In that directory, run `signin`. In a terminal, it asks for your Finary email
+and password and, if your account uses two-factor authentication, the current
+authenticator code. The password and code are not shown or saved.
 
 ```sh
 python -m finary_uapi signin
 python -m finary_uapi me
 ```
 
-If your account uses two-factor authentication, pass the current authenticator
-code as the argument to `signin`. Sign-in creates `jwt.json` and
-`localCookiesMozilla.txt`. Run subsequent commands from the same directory so
-the client can load the cookies and refresh the token. If the session expires,
-sign in again.
+For scripts, set both `FINARY_EMAIL` and `FINARY_PASSWORD`, or create
+`credentials.json` from the [template](credentials.json.tpl). `signin` then
+asks only for a missing authenticator code, or takes it as its argument:
+`python -m finary_uapi signin 123456`. The variables take precedence over the
+file.
+
+Sign-in creates `jwt.json` and `localCookiesMozilla.txt`. Run subsequent
+commands from the same directory so the client can load the cookies and refresh
+the token. If the session expires, sign in again.
 
 Sign-in prints only its status and saves the session files so that only your
-user can read them. Keep `credentials.json` private as well. `LOG_LEVEL=DEBUG`
-can include portfolio data.
+user can read them. If you use `credentials.json`, keep it private or delete it
+after signing in. `LOG_LEVEL=DEBUG` can include portfolio data.
 
 ## Read your portfolio
 

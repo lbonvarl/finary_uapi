@@ -17,7 +17,7 @@ from finary_uapi.constants import (
     JWT_FILENAME,
 )
 from finary_uapi.errors import SessionNotFoundError, SignInError
-from finary_uapi.signin import signin
+from finary_uapi.signin import load_credentials, signin
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
 
@@ -112,6 +112,85 @@ def test_missing_mfa_keeps_existing_files(monkeypatch, http: Mock, response) -> 
 
     assert Path(JWT_FILENAME).read_text() == "old token"
     assert Path(COOKIE_FILENAME).read_text() == "old cookies"
+
+
+def test_signin_without_credentials_explains_the_options(http: Mock) -> None:
+    assert load_credentials() is None
+
+    with pytest.raises(SignInError) as error:
+        signin()
+
+    message = str(error.value)
+    assert "FINARY_EMAIL" in message
+    assert "FINARY_PASSWORD" in message
+    assert CREDENTIAL_FILE in message
+    http.assert_not_called()
+
+
+def test_environment_credentials_take_precedence(monkeypatch) -> None:
+    monkeypatch.setenv("FINARY_EMAIL", "env@example.test")
+    monkeypatch.setenv("FINARY_PASSWORD", "env-password")
+    Path(CREDENTIAL_FILE).write_text(
+        json.dumps({"email": "file@example.test", "password": "file-password"}),
+        encoding="utf-8",
+    )
+
+    assert load_credentials() == {
+        "email": "env@example.test",
+        "password": "env-password",
+    }
+
+
+def test_signin_uses_given_credentials(http: Mock, response) -> None:
+    http.side_effect = [response(completed_signin())]
+
+    signin(credentials={"email": "typed@example.test", "password": "typed-password"})
+
+    assert http.call_args.kwargs["data"] == {
+        "identifier": "typed@example.test",
+        "password": "typed-password",
+    }
+
+
+def test_signin_asks_for_the_second_factor_only_when_needed(
+    monkeypatch, http: Mock, response
+) -> None:
+    monkeypatch.setattr("finary_uapi.signin.time.sleep", Mock())
+    credentials = {"email": "unit@example.test", "password": "test-password"}
+    ask = Mock(return_value=" 654321 ")
+    http.side_effect = [response(completed_signin())]
+
+    signin(credentials=credentials, ask_otp_code=ask)
+    ask.assert_not_called()
+
+    http.side_effect = [
+        response({"response": {"status": "needs_second_factor", "id": "challenge"}}),
+        response(completed_signin()),
+    ]
+    signin(credentials=credentials, ask_otp_code=ask)
+
+    ask.assert_called_once_with()
+    assert http.call_args.kwargs["data"] == {"strategy": "totp", "code": "654321"}
+
+
+def test_signin_prefers_a_given_second_factor_code(
+    monkeypatch, http: Mock, response
+) -> None:
+    monkeypatch.setattr("finary_uapi.signin.time.sleep", Mock())
+    ask = Mock()
+    http.side_effect = [
+        response({"response": {"status": "needs_second_factor", "id": "challenge"}}),
+        response(completed_signin()),
+    ]
+
+    signin(
+        "123456",
+        credentials={"email": "unit@example.test", "password": "test-password"},
+        ask_otp_code=ask,
+    )
+
+    ask.assert_not_called()
+    assert http.call_args.kwargs["data"] == {"strategy": "totp", "code": "123456"}
 
 
 @pytest.mark.parametrize("status", [200, 403])

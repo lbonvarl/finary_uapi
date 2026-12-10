@@ -69,10 +69,122 @@ def test_cli_signin_prints_status_without_tokens(monkeypatch, capsys) -> None:
     monkeypatch.setattr(cli, "signin", signin)
 
     assert cli.main(["signin", "123456"]) == 0
-    signin.assert_called_once_with("123456")
+    signin.assert_called_once_with("123456", credentials=None, ask_otp_code=None)
     output = capsys.readouterr().out
     assert json.loads(output) == {"status": "complete"}
     assert "secret-jwt" not in output
+
+
+@pytest.fixture
+def no_saved_credentials(monkeypatch, tmp_path: Path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("FINARY_EMAIL", raising=False)
+    monkeypatch.delenv("FINARY_PASSWORD", raising=False)
+
+
+def completed(*args: object, **kwargs: object) -> dict[str, object]:
+    return {"response": {"status": "complete"}}
+
+
+def test_cli_signin_prompts_in_a_terminal(
+    no_saved_credentials, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", Mock(return_value=" typed@example.test "))
+    hidden = Mock(side_effect=["typed-password", "654321"])
+    monkeypatch.setattr(cli, "getpass", hidden)
+    signin = Mock(side_effect=completed)
+    monkeypatch.setattr(cli, "signin", signin)
+
+    assert cli.main(["signin"]) == 0
+
+    kwargs = signin.call_args.kwargs
+    assert signin.call_args.args == ("",)
+    assert kwargs["credentials"] == {
+        "email": "typed@example.test",
+        "password": "typed-password",
+    }
+    assert kwargs["ask_otp_code"]() == "654321"
+    assert hidden.call_args_list == [call("Finary password: "), call("2FA code: ")]
+    captured = capsys.readouterr()
+    assert "typed-password" not in captured.out + captured.err
+    assert json.loads(captured.out) == {"status": "complete"}
+
+
+def test_cli_signin_does_not_prompt_with_saved_credentials(
+    no_saved_credentials, monkeypatch
+) -> None:
+    monkeypatch.setenv("FINARY_EMAIL", "env@example.test")
+    monkeypatch.setenv("FINARY_PASSWORD", "env-password")
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", Mock(side_effect=AssertionError))
+    signin = Mock(side_effect=completed)
+    monkeypatch.setattr(cli, "signin", signin)
+
+    assert cli.main(["signin", "123456"]) == 0
+
+    signin.assert_called_once_with("123456", credentials=None, ask_otp_code=None)
+
+
+def test_cli_signin_rejects_an_empty_prompt_answer(
+    no_saved_credentials, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", Mock(return_value=""))
+    monkeypatch.setattr(cli, "getpass", Mock(return_value="typed-password"))
+    signin = Mock(side_effect=completed)
+    monkeypatch.setattr(cli, "signin", signin)
+
+    assert cli.main(["signin"]) == 1
+
+    signin.assert_not_called()
+    assert capsys.readouterr().err == "Error: An email and a password are required.\n"
+
+
+@pytest.mark.parametrize("interruption", [EOFError, KeyboardInterrupt])
+@pytest.mark.parametrize("prompt", ["email", "password", "code"])
+def test_cli_signin_reports_a_cancelled_prompt(
+    interruption, prompt, no_saved_credentials, monkeypatch, capsys
+) -> None:
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True)
+    answers = {"email": "typed@example.test", "password": "pw", "code": "1"}
+    answers[prompt] = interruption
+    monkeypatch.setattr("builtins.input", Mock(side_effect=[answers["email"]]))
+    monkeypatch.setattr(
+        cli, "getpass", Mock(side_effect=[answers["password"], answers["code"]])
+    )
+    monkeypatch.setattr(
+        cli,
+        "signin",
+        lambda code, credentials, ask_otp_code: {
+            "response": {"status": ask_otp_code()}
+        },
+    )
+
+    assert cli.main(["signin"]) == 1
+
+    assert capsys.readouterr().err.endswith("Error: Sign-in cancelled.\n")
+
+
+def test_cli_signin_without_terminal_or_credentials_explains(tmp_path: Path) -> None:
+    env = {
+        key: value
+        for key, value in __import__("os").environ.items()
+        if key not in {"FINARY_EMAIL", "FINARY_PASSWORD"}
+    }
+    result = subprocess.run(
+        [sys.executable, "-m", "finary_uapi", "signin"],
+        cwd=tmp_path,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert result.stderr.startswith("Error: No Finary credentials")
+    assert "Traceback" not in result.stderr
 
 
 def test_cli_reports_signin_failure(monkeypatch, capsys) -> None:
