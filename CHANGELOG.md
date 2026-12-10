@@ -16,6 +16,16 @@
 - `python -m finary_uapi signin` prints `{"status": "complete"}` instead of
   the full response, which contained session tokens.
 
+### Packaging
+
+- Replaced `fuzzywuzzy` (GPLv2) with `rapidfuzz` (MIT) for security matching
+  during stock imports. The CLI no longer prints a `SequenceMatcher` warning.
+  Matching scores are the same for typical names, but `rapidfuzz` can rate a
+  loosely related description slightly higher, so preview imports with `-d`.
+- Added a `finary_uapi` console command.
+- Moved the contributing guide to the repository root so the wheel no longer
+  ships it, and removed the unused `pdoc3` and `pydocstyle` dev dependencies.
+
 ### Fixes
 
 - The CLI prints errors on stderr and exits with status 1, including failed

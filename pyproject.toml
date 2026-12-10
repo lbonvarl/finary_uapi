@@ -3,6 +3,7 @@ name = "finary-uapi"
 version = "0.3.0"
 description = "Finary API client and command line tool to interact with your Finary account."
 authors = [{name = "lasconic", email = "lasconic@gmail.com"}]
+maintainers = [{name = "Loic Bonvarlet"}]
 license = "MIT"
 readme = "README.md"
 requires-python = ">=3.10,<4"
@@ -22,6 +23,9 @@ dependencies = [
     "curl-cffi>=0.17.1,<0.18",
 ]
 
+[project.scripts]
+finary_uapi = "finary_uapi.__main__:main"
+
 [tool.poetry]
 packages = [{include = "finary_uapi"}]
 
@@ -37,8 +41,6 @@ coverage = [
 black = "26.3.0"
 flake8 = "7.3.0"
 mypy = "1.19.1"
-pdoc3 = "0.11.6"
-pydocstyle = "6.3.0"
 
 [tool.black]
 target-version = ["py310"]

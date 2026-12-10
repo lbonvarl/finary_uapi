@@ -39,7 +39,7 @@ before retrying a create that timed out.
 
 ## Releases
 
-Read [CONTRIBUTING.md](finary_uapi/CONTRIBUTING.md) for the release checklist.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for the release checklist.
 Keep `pyproject.toml`, `finary_uapi/__init__.py`, the README install example,
 and `CHANGELOG.md` in sync when the package version changes. The fork's
 publication target is [GitHub Releases](https://github.com/lbonvarl/finary_uapi/releases).

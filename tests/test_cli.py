@@ -836,3 +836,10 @@ def test_cli_rejects_unsupported_commands_before_signin(arguments, monkeypatch) 
         cli.main(arguments)
 
     prepare_session.assert_not_called()
+
+
+def test_console_script_runs_cli() -> None:
+    from importlib.metadata import entry_points
+
+    (script,) = entry_points(group="console_scripts", name="finary_uapi")
+    assert script.load() is cli.main

@@ -17,7 +17,11 @@ python -m pip install "https://github.com/lbonvarl/finary_uapi/releases/download
 python -m finary_uapi --help
 ```
 
-For a local checkout, follow the [contributing guide](finary_uapi/CONTRIBUTING.md).
+The package also installs a `finary_uapi` command, so `finary_uapi --help` works
+when the environment's scripts directory is on your `PATH`. The examples below
+use `python -m finary_uapi`, which works in either case.
+
+For a local checkout, follow the [contributing guide](CONTRIBUTING.md).
 
 ## Sign in
 
@@ -128,7 +132,7 @@ python -m finary_uapi import crowdlending_csv crowdlendings.csv -d
 Run the offline suite with `poetry run python -m pytest`. It measures line and
 branch coverage, including the CLI and importer subprocesses. For coding and
 live-test guidance, see [AGENTS.md](AGENTS.md) and the
-[contributing guide](finary_uapi/CONTRIBUTING.md). The [changelog](CHANGELOG.md)
+[contributing guide](CONTRIBUTING.md). The [changelog](CHANGELOG.md)
 records the live checks performed for each release.
 
 ## Contributors ✨
