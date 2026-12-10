@@ -90,7 +90,11 @@ def test_cli_reports_signin_failure(monkeypatch, capsys) -> None:
     "status,hint",
     [
         (500, ""),
-        (401, "\nRun `python -m finary_uapi signin` to start a new session."),
+        (
+            401,
+            "\nThe session may have expired, or this account cannot access the "
+            "resource. If the session expired, run `python -m finary_uapi signin`.",
+        ),
     ],
 )
 @pytest.mark.usefixtures("cli_session")

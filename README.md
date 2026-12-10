@@ -68,7 +68,9 @@ command reports the error instead of printing a partial list.
 On success, commands print any result as JSON on stdout and exit with status 0.
 When Finary rejects a request or the session files are missing, the command
 prints the reason on stderr and exits with status 1. An HTTP 401 means the
-session has expired: sign in again. A failed import stops at the first rejected
+session has expired or the account cannot access that resource, such as an
+unknown organization ID. A token refresh warning before it means you need to
+sign in again. A failed import stops at the first rejected
 write and keeps the changes made before it.
 
 Python callers use the same session directory and pass a session to the endpoint

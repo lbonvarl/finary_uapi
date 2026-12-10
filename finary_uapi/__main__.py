@@ -179,7 +179,12 @@ Options:
 """  # noqa
 
 
-SIGNIN_HINT = "Run `python -m finary_uapi signin` to start a new session."
+# Finary also answers 401 for resources the account cannot access, such as an
+# unknown organization ID, so the hint must not assume an expired session.
+SIGNIN_HINT = (
+    "The session may have expired, or this account cannot access the resource. "
+    "If the session expired, run `python -m finary_uapi signin`."
+)
 IMPORT_STOPPED = "The import stopped; changes made before this error were kept."
 
 

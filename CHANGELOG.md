@@ -20,7 +20,7 @@
 
 - The CLI prints errors on stderr and exits with status 1, including failed
   deletes, failed import writes and missing session files. An HTTP 401 adds a
-  hint to sign in again.
+  hint that the session may have expired.
 - Sign-in and token refresh save `jwt.json` and the cookie file with mode
   `0600`, tightening existing files. A failed token refresh logs a warning.
 
