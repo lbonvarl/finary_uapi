@@ -38,7 +38,8 @@ coverage = [
 ]
 
 [tool.poetry.group.dev.dependencies]
-black = "26.3.0"
+# 26.12.0 and later need Python 3.11, and the quality checks run on 3.10.
+black = "26.10.1"
 flake8 = "7.3.0"
 mypy = "1.19.1"
 
