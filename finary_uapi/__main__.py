@@ -4,10 +4,12 @@ import json
 import logging
 import os
 import sys
+from collections.abc import Callable
 from typing import Any
 
 from docopt import docopt
 
+from ._types import Session
 from .auth import prepare_session
 from .crypto_chains import get_crypto_chains
 from .errors import FinaryAPIError, FinaryError
@@ -30,13 +32,11 @@ from .institutions import get_institutions
 from .user_portfolio import (
     get_portfolio_investments,
     get_portfolio_investments_dividends,
-    get_portfolio_checking_accounts_transactions,
-    get_portfolio_investments_transactions,
     get_portfolio_crowdlendings,
     get_portfolio_crowdlendings_distribution,
     get_portfolio_cryptos_distribution,
-    get_portfolio_credit_accounts_transactions,
     get_portfolio_timeseries,
+    get_portfolio_transactions,
 )
 from .precious_metals import get_precious_metals
 from .user_generic_assets import (
@@ -207,315 +207,352 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
 
-def _run(args: dict[str, Any]) -> int:
-    result: Any = ""
+Args = dict[str, Any]
+Handler = Callable[[Session, Args, str | None], Any]
+
+
+def _run(args: Args) -> int:
     if args["signin"]:
         # The response holds session tokens, so print only its status.
         response = signin(args["MFA_CODE"])
-        result = {"status": response["response"]["status"]}
-    else:
-        session = prepare_session()
-        org_id = args["--org-id"]
-        if org_id == "family":
-            org_id = get_family_org_id(session)
-            if org_id is None:
-                print(
-                    "Error: no family organisation found for this account",
-                    file=sys.stderr,
-                )
-                return 1
-        if args["me"]:
-            result = get_user_me(session)
-        elif args["institution_connections"]:
-            result = get_user_me_institution_connections(session)
-        elif args["organizations"]:
-            result = get_user_me_organizations(session)
-        elif args["transactions"]:
-            transaction_handlers = {
-                "checking_accounts": get_portfolio_checking_accounts_transactions,
-                "credit_accounts": get_portfolio_credit_accounts_transactions,
-                "investments": get_portfolio_investments_transactions,
-            }
-            handler = next(
-                fn for command, fn in transaction_handlers.items() if args[command]
+        _print_result({"status": response["response"]["status"]})
+        return 0
+
+    session = prepare_session()
+    org_id = args["--org-id"]
+    if org_id == "family":
+        org_id = get_family_org_id(session)
+        if org_id is None:
+            print(
+                "Error: no family organisation found for this account",
+                file=sys.stderr,
             )
-            result = handler(
-                session,
-                page=args["--page"],
-                per_page=args["--perpage"],
-                account_id=args["--account"],
-                institution_id=args["--institution"],
-                query=args["--query"],
-                start_date=args["--start-date"],
-                end_date=args["--end-date"],
-                marked=args["--marked"],
-            )
-        elif args["fonds_euro"]:
-            if org_id:
-                result = get_organization_fonds_euro(session, org_id)
-            else:
-                result = get_user_fonds_euro(session)
-        elif args["startups"]:
-            result = get_user_startups(session)
-        elif args["search"]:
-            if args["crypto_currency"]:
-                result = get_currencies(session, "crypto", args["QUERY"])
-            elif args["fiat_currency"]:
-                result = get_currencies(session, "fiat", args["QUERY"])
-            elif args["institutions"]:
-                result = get_institutions(session, args["QUERY"])
-            elif args["precious_metals"]:
-                result = get_precious_metals(session, args["QUERY"])
-            elif args["scpis"]:
-                result = get_scpis(session, args["QUERY"])
-            elif args["securities"]:
-                result = get_securities(session, args["QUERY"])
-            else:
-                result = get_watches(session, args["QUERY"])
-        elif args["add"]:
-            if args["crowdlendings"]:
-                result = add_user_crowdlending_to_account(
-                    session,
-                    args["<account_name>"],
-                    args["<annual_yield>"],
-                    args["<currency_code>"],
-                    args["<current_price>"],
-                    args["<initial_investment>"],
-                    args["<month_duration>"],
-                    args["<name>"],
-                    args["<start_date>"],
-                )
-            elif args["cryptos"]:
-                result = add_user_crypto_by_code(
-                    session,
-                    args["<code>"],
-                    args["<quantity>"],
-                    args["<price>"],
-                    args["<account_id>"],
-                )
-            elif args["generic_assets"]:
-                result = add_user_generic_asset(
-                    session,
-                    args["<name>"],
-                    args["<category>"],
-                    args["<quantity>"],
-                    args["<buying_price>"],
-                    args["<current_price>"],
-                )
-            elif args["real_estates"]:
-                result = add_user_real_estates_with_currency(
-                    session,
-                    "rent" if args["rent"] else args["<category>"],
-                    args["<address>"],
-                    args["<currency_code>"],
-                    args["<user_estimated_value>"],
-                    args["<description>"],
-                    args["<surface>"],
-                    args["<buying_price>"],
-                    args["<building_type>"],
-                    args["<ownership_percentage>"],
-                    args["<monthly_charges>"],
-                    args["<monthly_rent>"],
-                    args["<yearly_taxes>"],
-                    args["<rental_period>"],
-                    args["<rental_type>"],
-                )
-            elif args["precious_metals"]:
-                result = add_user_precious_metals_by_name(
-                    session, args["<name>"], args["<quantity>"], args["<price>"]
-                )
-            elif args["holdings_accounts"]:
-                if args["stocks"] or args["crypto"] or args["crowdlending"]:
-                    account_type = next(
-                        kind
-                        for kind in ("stocks", "crypto", "crowdlending")
-                        if args[kind]
-                    )
-                    result = add_holdings_account(
-                        session, args["<account_name>"], account_type
-                    )
-                else:
-                    result = add_checking_saving_account(
-                        session,
-                        args["<account_name>"],
-                        args["<bank_name>"],
-                        args["<account_type>"],
-                        args["<balance>"],
-                    )
-            else:
-                result = add_user_security_by_symbol(
-                    session,
-                    args["<code>"],
-                    args["<account_id>"],
-                    args["<quantity>"],
-                    args["<price>"],
-                )
-        elif args["update"]:
-            if args["cryptos"]:
-                result = update_user_crypto_by_code(
-                    session,
-                    args["<code>"],
-                    args["<quantity>"],
-                    args["<price>"],
-                    args["<account_id>"],
-                )
-            elif args["generic_assets"]:
-                result = update_user_generic_asset(
-                    session,
-                    args["<asset_id>"],
-                    args["<name>"],
-                    args["<category>"],
-                    args["<quantity>"],
-                    args["<buying_price>"],
-                    args["<current_price>"],
-                )
-            elif args["real_estates"]:
-                result = update_user_real_estates(
-                    session,
-                    "rent" if args["rent"] else args["<category>"],
-                    args["<asset_id>"],
-                    args["<user_estimated_value>"],
-                    args["<description>"],
-                    args["<buying_price>"],
-                    args["<ownership_percentage>"],
-                    args["<monthly_rent>"],
-                )
-            else:
-                result = update_holdings_account(
-                    session,
-                    args["<account_id>"],
-                    args["<account_name>"],
-                    args["<account_balance>"],
-                )
-        elif args["delete"]:
-            if args["crowdlendings"]:
-                result = delete_user_crowdlending(session, args["<crowdlending_id>"])
-            elif args["cryptos"]:
-                result = delete_user_crypto_by_code(
-                    session,
-                    args["<code>"],
-                    args["<account_id>"],
-                )
-            elif args["generic_assets"]:
-                delete_user_generic_asset(session, args["<asset_id>"])
-            elif args["real_estates"]:
-                delete_user_real_estates(session, args["<asset_id>"])
-            elif args["holdings_accounts"]:
-                result = delete_holdings_account(session, args["<account_id>"])
-            elif args["precious_metals"]:
-                delete_user_precious_metals(session, args["<commodity_id>"])
-            else:
-                delete_user_security(session, args["<security_id>"])
-        elif args["crowdlendings"]:
-            if args["distribution"]:
-                result = get_portfolio_crowdlendings_distribution(session)
-            else:
-                result = get_portfolio_crowdlendings(session)
-        elif args["crypto_chains"]:
-            result = get_crypto_chains(session)
-        elif args["cryptos"]:
-            if args["distribution"]:
-                result = get_portfolio_cryptos_distribution(session)
-            elif org_id:
-                result = get_organization_cryptos(session, org_id)
-            else:
-                result = get_user_cryptos(session)
-        elif args["investments"]:
-            if args["dividends"]:
-                result = get_portfolio_investments_dividends(session)
-            elif org_id:
-                result = get_organization_investments(session, org_id)
-            else:
-                result = get_portfolio_investments(session)
-        elif args["timeseries"]:
-            result = get_portfolio_timeseries(session, args["<period>"], args["<type>"])
-        elif args["holdings_accounts"]:
-            if args["<account_name>"]:
-                result = get_holdings_account_per_name_or_id(
-                    session, args["<account_name>"]
-                )
-            elif org_id:
-                result = get_organization_holdings_accounts(session, org_id)
-            else:
-                holdings_account_types = ["crypto", "stocks", "crowdlending"]
-                hats = [i for i in holdings_account_types if args[i]]
-                holdings_account_type = hats[0] if hats else ""
-                result = get_holdings_accounts(session, holdings_account_type)
-        elif args["generic_asset_categories"]:
-            result = get_generic_asset_categories(session)
-        elif args["generic_assets"]:
-            result = get_user_generic_assets(session)
-        elif args["precious_metals"]:
-            result = get_user_precious_metals(session)
-        elif args["securities"]:
-            if org_id:
-                result = get_organization_securities(session, org_id)
-            else:
-                result = get_user_securities(session)
-        elif args["real_estates"]:
-            if org_id:
-                result = get_organization_real_estates(session, org_id)
-            else:
-                result = get_user_real_estates(session)
-        elif args["scpis"]:
-            if org_id:
-                result = get_organization_scpis(session, org_id)
-            else:
-                result = get_user_scpis(session)
-        else:
-            # The remaining usage patterns are imports.
-            filename = args["FILENAME"]
-            if args["crowdlending_csv"]:
-                projects = import_crowdlending_generic_csv(filename)
-                if projects:
-                    add_imported_user_crowdlendings(
-                        session, projects, dry_run=args["-d"], clean=args["-f"]
-                    )
-            elif args["stocks_csv"] or args["stocks_json"]:
-                if args["stocks_csv"]:
-                    securities = import_stocks_generic_csv(filename)
-                else:
-                    with open(filename, encoding="utf-8-sig") as input_file:
-                        securities = json.load(input_file)
-                account = args["--new"] or args["--edit"] or args["--add"]
-                if securities and account:
-                    add_imported_securities_to_account(
-                        session,
-                        account,
-                        securities,
-                        edit=bool(args["--edit"]),
-                        dry_run=args["-d"],
-                    )
-            else:
-                if args["cryptocom"]:
-                    holdings = import_cc_csv(filename)
-                elif args["nexo"]:
-                    holdings = import_nexo_csv(filename)
-                else:
-                    holdings = import_crypto_generic_csv(filename)
-                if holdings:
-                    account_id = args["--edit"] or args["--add"]
-                    if args["--new"]:
-                        account = add_holdings_account(session, args["--new"], "crypto")
-                        account_id = account["result"]["id"]
-                    if account_id:
-                        write_crypto = (
-                            update_user_crypto_by_code
-                            if args["--edit"]
-                            else add_user_crypto_by_code
-                        )
-                        for code, line in holdings.items():
-                            write_crypto(
-                                session,
-                                code,
-                                line["quantity"],
-                                line["price"],
-                                account_id,
-                            )
+            return 1
+    # docopt sets exactly one top-level command word to True.
+    command = next(name for name in COMMANDS if args[name])
+    _print_result(COMMANDS[command](session, args, org_id))
+    return 0
+
+
+def _print_result(result: Any) -> None:
     if result:
         print(json.dumps(result, indent=4))
 
-    return 0
+
+def _by_org(
+    session: Session,
+    org_id: str | None,
+    user_read: Callable[[Session], Any],
+    org_read: Callable[[Session, str], Any],
+) -> Any:
+    """Read the organization's view when `--org-id` is given, else the user's."""
+    return org_read(session, org_id) if org_id else user_read(session)
+
+
+def _transactions(session: Session, args: Args, portfolio_type: str) -> Any:
+    return get_portfolio_transactions(
+        session,
+        portfolio_type,
+        page=args["--page"],
+        per_page=args["--perpage"],
+        account_id=args["--account"],
+        institution_id=args["--institution"],
+        query=args["--query"],
+        start_date=args["--start-date"],
+        end_date=args["--end-date"],
+        marked=args["--marked"],
+    )
+
+
+def _checking_accounts(session: Session, args: Args, org_id: str | None) -> Any:
+    return _transactions(session, args, "checking_accounts")
+
+
+def _credit_accounts(session: Session, args: Args, org_id: str | None) -> Any:
+    return _transactions(session, args, "credit_accounts")
+
+
+def _investments(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["transactions"]:
+        return _transactions(session, args, "investments")
+    if args["dividends"]:
+        return get_portfolio_investments_dividends(session)
+    return _by_org(
+        session, org_id, get_portfolio_investments, get_organization_investments
+    )
+
+
+def _timeseries(session: Session, args: Args, org_id: str | None) -> Any:
+    return get_portfolio_timeseries(session, args["<period>"], args["<type>"])
+
+
+def _crowdlendings(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["add"]:
+        return add_user_crowdlending_to_account(
+            session,
+            args["<account_name>"],
+            args["<annual_yield>"],
+            args["<currency_code>"],
+            args["<current_price>"],
+            args["<initial_investment>"],
+            args["<month_duration>"],
+            args["<name>"],
+            args["<start_date>"],
+        )
+    if args["delete"]:
+        return delete_user_crowdlending(session, args["<crowdlending_id>"])
+    if args["distribution"]:
+        return get_portfolio_crowdlendings_distribution(session)
+    return get_portfolio_crowdlendings(session)
+
+
+def _cryptos(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["add"]:
+        return add_user_crypto_by_code(
+            session,
+            args["<code>"],
+            args["<quantity>"],
+            args["<price>"],
+            args["<account_id>"],
+        )
+    if args["update"]:
+        return update_user_crypto_by_code(
+            session,
+            args["<code>"],
+            args["<quantity>"],
+            args["<price>"],
+            args["<account_id>"],
+        )
+    if args["delete"]:
+        return delete_user_crypto_by_code(session, args["<code>"], args["<account_id>"])
+    if args["distribution"]:
+        return get_portfolio_cryptos_distribution(session)
+    return _by_org(session, org_id, get_user_cryptos, get_organization_cryptos)
+
+
+def _precious_metals(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["search"]:
+        return get_precious_metals(session, args["QUERY"])
+    if args["add"]:
+        return add_user_precious_metals_by_name(
+            session, args["<name>"], args["<quantity>"], args["<price>"]
+        )
+    if args["delete"]:
+        delete_user_precious_metals(session, args["<commodity_id>"])
+        return None
+    return get_user_precious_metals(session)
+
+
+MANUAL_ACCOUNT_TYPES = ("stocks", "crypto", "crowdlending")
+
+
+def _holdings_accounts(session: Session, args: Args, org_id: str | None) -> Any:
+    manual_type = next((kind for kind in MANUAL_ACCOUNT_TYPES if args[kind]), "")
+    if args["add"]:
+        if manual_type:
+            return add_holdings_account(session, args["<account_name>"], manual_type)
+        return add_checking_saving_account(
+            session,
+            args["<account_name>"],
+            args["<bank_name>"],
+            args["<account_type>"],
+            args["<balance>"],
+        )
+    if args["delete"]:
+        return delete_holdings_account(session, args["<account_id>"])
+    if args["update"]:
+        return update_holdings_account(
+            session,
+            args["<account_id>"],
+            args["<account_name>"],
+            args["<account_balance>"],
+        )
+    if args["<account_name>"]:
+        return get_holdings_account_per_name_or_id(session, args["<account_name>"])
+    if org_id:
+        return get_organization_holdings_accounts(session, org_id)
+    return get_holdings_accounts(session, manual_type)
+
+
+def _generic_assets(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["add"]:
+        return add_user_generic_asset(
+            session,
+            args["<name>"],
+            args["<category>"],
+            args["<quantity>"],
+            args["<buying_price>"],
+            args["<current_price>"],
+        )
+    if args["update"]:
+        return update_user_generic_asset(
+            session,
+            args["<asset_id>"],
+            args["<name>"],
+            args["<category>"],
+            args["<quantity>"],
+            args["<buying_price>"],
+            args["<current_price>"],
+        )
+    if args["delete"]:
+        delete_user_generic_asset(session, args["<asset_id>"])
+        return None
+    return get_user_generic_assets(session)
+
+
+def _securities(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["search"]:
+        return get_securities(session, args["QUERY"])
+    if args["add"]:
+        return add_user_security_by_symbol(
+            session,
+            args["<code>"],
+            args["<account_id>"],
+            args["<quantity>"],
+            args["<price>"],
+        )
+    if args["delete"]:
+        delete_user_security(session, args["<security_id>"])
+        return None
+    return _by_org(session, org_id, get_user_securities, get_organization_securities)
+
+
+def _real_estates(session: Session, args: Args, org_id: str | None) -> Any:
+    category = "rent" if args["rent"] else args["<category>"]
+    if args["add"]:
+        return add_user_real_estates_with_currency(
+            session,
+            category,
+            args["<address>"],
+            args["<currency_code>"],
+            args["<user_estimated_value>"],
+            args["<description>"],
+            args["<surface>"],
+            args["<buying_price>"],
+            args["<building_type>"],
+            args["<ownership_percentage>"],
+            args["<monthly_charges>"],
+            args["<monthly_rent>"],
+            args["<yearly_taxes>"],
+            args["<rental_period>"],
+            args["<rental_type>"],
+        )
+    if args["update"]:
+        return update_user_real_estates(
+            session,
+            category,
+            args["<asset_id>"],
+            args["<user_estimated_value>"],
+            args["<description>"],
+            args["<buying_price>"],
+            args["<ownership_percentage>"],
+            args["<monthly_rent>"],
+        )
+    if args["delete"]:
+        delete_user_real_estates(session, args["<asset_id>"])
+        return None
+    return _by_org(
+        session, org_id, get_user_real_estates, get_organization_real_estates
+    )
+
+
+def _scpis(session: Session, args: Args, org_id: str | None) -> Any:
+    if args["search"]:
+        return get_scpis(session, args["QUERY"])
+    return _by_org(session, org_id, get_user_scpis, get_organization_scpis)
+
+
+def _fonds_euro(session: Session, args: Args, org_id: str | None) -> Any:
+    return _by_org(session, org_id, get_user_fonds_euro, get_organization_fonds_euro)
+
+
+def _import(session: Session, args: Args, org_id: str | None) -> None:
+    filename = args["FILENAME"]
+    if args["crowdlending_csv"]:
+        projects = import_crowdlending_generic_csv(filename)
+        if projects:
+            add_imported_user_crowdlendings(
+                session, projects, dry_run=args["-d"], clean=args["-f"]
+            )
+    elif args["stocks_csv"] or args["stocks_json"]:
+        _import_stocks(session, args, filename)
+    else:
+        _import_cryptos(session, args, filename)
+
+
+def _import_stocks(session: Session, args: Args, filename: str) -> None:
+    if args["stocks_csv"]:
+        securities = import_stocks_generic_csv(filename)
+    else:
+        with open(filename, encoding="utf-8-sig") as input_file:
+            securities = json.load(input_file)
+    account = args["--new"] or args["--edit"] or args["--add"]
+    if securities and account:
+        add_imported_securities_to_account(
+            session,
+            account,
+            securities,
+            edit=bool(args["--edit"]),
+            dry_run=args["-d"],
+        )
+
+
+def _import_cryptos(session: Session, args: Args, filename: str) -> None:
+    if args["cryptocom"]:
+        holdings = import_cc_csv(filename)
+    elif args["nexo"]:
+        holdings = import_nexo_csv(filename)
+    else:
+        holdings = import_crypto_generic_csv(filename)
+    if not holdings:
+        return
+    account_id = args["--edit"] or args["--add"]
+    if args["--new"]:
+        account = add_holdings_account(session, args["--new"], "crypto")
+        account_id = account["result"]["id"]
+    if not account_id:
+        return
+    write_crypto = (
+        update_user_crypto_by_code if args["--edit"] else add_user_crypto_by_code
+    )
+    for code, line in holdings.items():
+        write_crypto(session, code, line["quantity"], line["price"], account_id)
+
+
+def _simple(read: Callable[[Session], Any]) -> Handler:
+    return lambda session, args, org_id: read(session)
+
+
+def _search(read: Callable[[Session, str], Any]) -> Handler:
+    return lambda session, args, org_id: read(session, args["QUERY"])
+
+
+COMMANDS: dict[str, Handler] = {
+    "me": _simple(get_user_me),
+    "institution_connections": _simple(get_user_me_institution_connections),
+    "organizations": _simple(get_user_me_organizations),
+    "timeseries": _timeseries,
+    "checking_accounts": _checking_accounts,
+    "credit_accounts": _credit_accounts,
+    "fonds_euro": _fonds_euro,
+    "startups": _simple(get_user_startups),
+    "investments": _investments,
+    "crowdlendings": _crowdlendings,
+    "cryptos": _cryptos,
+    "precious_metals": _precious_metals,
+    "holdings_accounts": _holdings_accounts,
+    "generic_asset_categories": _simple(get_generic_asset_categories),
+    "generic_assets": _generic_assets,
+    "crypto_chains": _simple(get_crypto_chains),
+    "crypto_currency": _search(lambda s, q: get_currencies(s, "crypto", q)),
+    "fiat_currency": _search(lambda s, q: get_currencies(s, "fiat", q)),
+    "institutions": _search(get_institutions),
+    "securities": _securities,
+    "real_estates": _real_estates,
+    "scpis": _scpis,
+    "watches": _search(get_watches),
+    "import": _import,
+}
 
 
 if __name__ == "__main__":
